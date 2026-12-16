@@ -242,14 +242,6 @@ cells.push({
         box(0, 3.83, z, 1.1, 0.06, 0.34, lampMaterial);
       }
 
-      // Дополнительные потолочные светильники над камерами
-      for (const side of [-1, 1]) {
-        for (const z of roomPositions) {
-          box(side * 6.1, 3.94, z, 1.1, 0.14, 0.45, metal);
-          box(side * 6.1, 3.83, z, 0.9, 0.06, 0.3, lampMaterial);
-        }
-      }
-
       const alarmLight = new THREE.PointLight(0xff0000, 0, 45);
       alarmLight.position.set(0, 3.4, 0);
       scene.add(alarmLight);
