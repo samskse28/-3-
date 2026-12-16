@@ -5,14 +5,63 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Тюремный блок — 3D</title>
   <style>
-    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #15191d; font-family: system-ui, sans-serif; }
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #15191d;
+      font-family: system-ui, sans-serif;
+    }
     canvas { display: block; }
-    #panel { position: fixed; z-index: 2; left: 50%; top: 50%; transform: translate(-50%,-50%); color: white; text-align: center; background: #15191ddd; border: 1px solid #57616a; padding: 18px 28px; border-radius: 12px; }
+    #panel {
+      position: fixed;
+      z-index: 2;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      color: white;
+      text-align: center;
+      background: #15191ddd;
+      border: 1px solid #57616a;
+      padding: 18px 28px;
+      border-radius: 12px;
+    }
     #start { font: inherit; padding: 10px 20px; cursor: pointer; }
-    #help { position: fixed; z-index: 1; left: 14px; bottom: 12px; color: white; background: #111b; padding: 8px 11px; border-radius: 8px; font-size: 13px; }
-    #crosshair { position: fixed; z-index: 1; left: 50%; top: 50%; transform: translate(-50%,-50%); color: white; pointer-events: none; }
-    #error { display: none; position: fixed; z-index: 3; left: 10px; right: 10px; top: 10px; padding: 12px; background: #641f1f; color: white; white-space: pre-wrap; }
+    #help {
+      position: fixed;
+      z-index: 1;
+      left: 14px;
+      bottom: 12px;
+      color: white;
+      background: #111b;
+      padding: 8px 11px;
+      border-radius: 8px;
+      font-size: 13px;
+    }
+    #crosshair {
+      position: fixed;
+      z-index: 1;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      color: white;
+      pointer-events: none;
+    }
+    #error {
+      display: none;
+      position: fixed;
+      z-index: 3;
+      left: 10px;
+      right: 10px;
+      top: 10px;
+      padding: 12px;
+      background: #641f1f;
+      color: white;
+      white-space: pre-wrap;
+    }
   </style>
+
   <script type="importmap">
     {
       "imports": {
@@ -36,110 +85,156 @@
     import * as THREE from 'three';
     import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 
+    const errorBox = document.querySelector('#error');
+
     try {
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x15191d);
-      scene.fog = new THREE.Fog(0x15191d, 18, 55);
+      scene.fog = new THREE.Fog(0x15191d, 18, 60);
 
-      const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 120);
+      const camera = new THREE.PerspectiveCamera(
+        75,
+        window.innerWidth / window.innerHeight,
+        0.1,
+        140
+      );
       camera.position.set(0, 1.65, 16);
 
       const renderer = new THREE.WebGLRenderer({ antialias: true });
-      renderer.setSize(innerWidth, innerHeight);
-      renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
       document.body.appendChild(renderer.domElement);
 
       const controls = new PointerLockControls(camera, document.body);
       const panel = document.querySelector('#panel');
-JavaScriptdocument.querySelector('#start').addEventListener('click', () => {
-  if (!controls.isLocked) controls.lock();
-});
-      controls.addEventListener('lock', () => panel.style.display = 'none');
-      controls.addEventListener('unlock', () => panel.style.display = 'block');
+      const startButton = document.querySelector('#start');
+
+      startButton.addEventListener('click', () => {
+        if (!controls.isLocked) controls.lock();
+      });
+      controls.addEventListener('lock', () => {
+        panel.style.display = 'none';
+      });
+      controls.addEventListener('unlock', () => {
+        panel.style.display = 'block';
+      });
 
       scene.add(new THREE.HemisphereLight(0xb9c9d8, 0x29221d, 1.8));
 
-      const lamp = new THREE.DirectionalLight(0xffe6c2, 1.3);
-      lamp.position.set(-5, 10, 4);
-      scene.add(lamp);
+      const sunlight = new THREE.DirectionalLight(0xffe6c2, 1.2);
+      sunlight.position.set(-5, 10, 4);
+      scene.add(sunlight);
 
-      const wall = new THREE.MeshStandardMaterial({ color: 0x777a76, roughness: 0.95 });
-      const floor = new THREE.MeshStandardMaterial({ color: 0x454947, roughness: 1 });
-      const metal = new THREE.MeshStandardMaterial({ color: 0x353c40, metalness: 0.5, roughness: 0.5 });
-      const bed = new THREE.MeshStandardMaterial({ color: 0x66716c, roughness: 0.9 });
-      const windowMat = new THREE.MeshStandardMaterial({ color: 0x384c54, emissive: 0x101a1e });
+      const wall = new THREE.MeshStandardMaterial({
+        color: 0x777a76,
+        roughness: 0.95
+      });
+      const floor = new THREE.MeshStandardMaterial({
+        color: 0x454947,
+        roughness: 1
+      });
+      const metal = new THREE.MeshStandardMaterial({
+        color: 0x353c40,
+        metalness: 0.45,
+        roughness: 0.55
+      });
+      const mattress = new THREE.MeshStandardMaterial({
+        color: 0x66716c,
+        roughness: 0.9
+      });
+      const windowMaterial = new THREE.MeshStandardMaterial({
+        color: 0x52636a,
+        emissive: 0x101a1e
+      });
 
-      function box(x, y, z, w, h, d, material) {
-        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+      function box(x, y, z, width, height, depth, material) {
+        const mesh = new THREE.Mesh(
+          new THREE.BoxGeometry(width, height, depth),
+          material
+        );
         mesh.position.set(x, y, z);
         scene.add(mesh);
         return mesh;
       }
 
-      // Коридор длиной 50 метров
-      const length = 50;
-      const endZ = length / 2;
+      const corridorLength = 50;
+      const corridorEnd = corridorLength / 2;
+      const roomPositions = [-20, -10, 0, 10, 20];
 
-      box(0, -0.15, 0, 9, 0.3, length, floor);
-      box(0, 4.1, 0, 9, 0.3, length, wall);
-      box(0, 2, -endZ, 9, 4, 0.3, wall);
-      box(0, 2, endZ, 9, 4, 0.3, wall);
+      // Пол и потолок коридора
+      box(0, -0.15, 0, 9, 0.3, corridorLength, floor);
+      box(0, 4.1, 0, 9, 0.3, corridorLength, wall);
 
-      // Боковые стены коридора с проёмами напротив камер
-const roomPositions = [-20, -10, 0, 10, 20];
+      // Торцевые стены
+      box(0, 2, -corridorEnd, 9, 4, 0.3, wall);
+      box(0, 2, corridorEnd, 9, 4, 0.3, wall);
 
-for (const side of [-1, 1]) {
-  for (const z of roomPositions) {
-    box(side * 4.35, 2, z - 3.25, 0.3, 4, 3.5, wall);
-    box(side * 4.35, 2, z + 3.25, 0.3, 4, 3.5, wall);
-  }
-}
+      // Длинные боковые стены с дверными проёмами напротив комнат
+      for (const side of [-1, 1]) {
+        for (const z of roomPositions) {
+          box(side * 4.35, 2, z - 3.25, 0.3, 4, 3.5, wall);
+          box(side * 4.35, 2, z + 3.25, 0.3, 4, 3.5, wall);
+        }
+      }
 
-// Пять комнат с каждой стороны
-for (const side of [-1, 1]) {
-  box(side * 6.1, -0.12, 0, 3.5, 0.25, length, floor);
-  box(side * 6.1, 4.1, 0, 3.5, 0.3, length, wall);
-  box(side * 7.85, 2, 0, 0.25, 4, length, wall);
+      // По пять камер с каждой стороны коридора
+      for (const side of [-1, 1]) {
+        box(side * 6.1, -0.12, 0, 3.5, 0.25, corridorLength, floor);
+        box(side * 6.1, 4.1, 0, 3.5, 0.3, corridorLength, wall);
+        box(side * 7.85, 2, 0, 0.25, 4, corridorLength, wall);
 
-  for (const z of roomPositions) {
-    const dividerZ = z - 5;
-    if (dividerZ > -endZ + 0.5 && dividerZ < endZ - 0.5) {
-      box(side * 6.1, 2, dividerZ, 3.5, 4, 0.25, wall);
-    }
+        for (const z of roomPositions) {
+          // Перегородки между соседними камерами
+          const dividerZ = z - 5;
+          if (dividerZ > -corridorEnd + 0.5 && dividerZ < corridorEnd - 0.5) {
+            box(side * 6.1, 2, dividerZ, 3.5, 4, 0.25, wall);
+          }
 
-    // Решётка в дверном проёме
-    for (let i = 0; i < 7; i++) {
-      box(side * 4.5, 1.65, z - 1.5 + i * 0.5, 0.08, 2.8, 0.08, metal);
-    }
-    box(side * 4.5, 0.25, z, 0.08, 0.08, 3.1, metal);
-    box(side * 4.5, 3.05, z, 0.08, 0.08, 3.1, metal);
+          // Решётчатая дверь, расположенная поперёк прохода
+          for (let i = 0; i < 7; i++) {
+            box(
+              side * 4.5,
+              1.65,
+              z - 1.5 + i * 0.5,
+              0.08,
+              2.8,
+              0.08,
+              metal
+            );
+          }
+          box(side * 4.5, 0.25, z, 0.08, 0.08, 3.1, metal);
+          box(side * 4.5, 3.05, z, 0.08, 0.08, 3.1, metal);
 
-    // Кровать и матрас
-    box(side * 6.6, 0.42, z + 1.6, 1.8, 0.32, 2.8, metal);
-    box(side * 6.6, 0.68, z + 1.6, 1.65, 0.18, 2.6, bed);
+          // Кровать и матрас
+          box(side * 6.6, 0.42, z + 1.6, 1.8, 0.32, 2.8, metal);
+          box(side * 6.6, 0.68, z + 1.6, 1.65, 0.18, 2.6, mattress);
 
-    // Окно с решёткой на внешней стене
-    box(side * 7.68, 2.65, z, 0.08, 0.9, 1.8, windowMat);
-    box(side * 7.6, 2.65, z, 0.12, 0.08, 1.9, metal);
-    box(side * 7.6, 2.65, z, 0.12, 0.9, 0.08, metal);
-    box(side * 7.6, 2.65, z - 0.6, 0.12, 0.9, 0.06, metal);
-    box(side * 7.6, 2.65, z + 0.6, 0.12, 0.9, 0.06, metal);
-  }
-}
+          // Окно с решёткой на внешней стене камеры
+          box(side * 7.68, 2.65, z, 0.08, 0.9, 1.8, windowMaterial);
+          box(side * 7.6, 2.65, z, 0.12, 0.08, 1.9, metal);
+          box(side * 7.6, 2.65, z, 0.12, 0.9, 0.08, metal);
+          box(side * 7.6, 2.65, z - 0.6, 0.12, 0.9, 0.06, metal);
+          box(side * 7.6, 2.65, z + 0.6, 0.12, 0.9, 0.06, metal);
+        }
+      }
 
-      // Лампы вдоль коридора
-      for (const z of [-20, -10, 0, 10, 20]) {
-        const lampMesh = new THREE.Mesh(
-          new THREE.BoxGeometry(1.2, 0.08, 0.35),
-          new THREE.MeshStandardMaterial({ color: 0xffdf9a, emissive: 0x6a4310 })
-        );
-        lampMesh.position.set(0, 3.88, z);
-        scene.add(lampMesh);
+      // Потолочные лампы коридора
+      const lampMaterial = new THREE.MeshStandardMaterial({
+        color: 0xffdf9a,
+        emissive: 0x6a4310
+      });
+
+      for (const z of roomPositions) {
+        box(0, 3.88, z, 1.2, 0.08, 0.35, lampMaterial);
       }
 
       const keys = {};
-      addEventListener('keydown', e => keys[e.code] = true);
-      addEventListener('keyup', e => keys[e.code] = false);
+      window.addEventListener('keydown', event => {
+        keys[event.code] = true;
+      });
+      window.addEventListener('keyup', event => {
+        keys[event.code] = false;
+      });
 
       const clock = new THREE.Clock();
 
@@ -149,13 +244,18 @@ for (const side of [-1, 1]) {
 
         if (controls.isLocked) {
           const speed = 4 * delta;
+
           if (keys.KeyW || keys.ArrowUp) controls.moveForward(speed);
           if (keys.KeyS || keys.ArrowDown) controls.moveForward(-speed);
           if (keys.KeyA || keys.ArrowLeft) controls.moveRight(-speed);
           if (keys.KeyD || keys.ArrowRight) controls.moveRight(speed);
 
           camera.position.x = THREE.MathUtils.clamp(camera.position.x, -7.5, 7.5);
-          camera.position.z = THREE.MathUtils.clamp(camera.position.z, -endZ + 1, endZ - 1);
+          camera.position.z = THREE.MathUtils.clamp(
+            camera.position.z,
+            -corridorEnd + 1,
+            corridorEnd - 1
+          );
           camera.position.y = 1.65;
         }
 
@@ -164,13 +264,12 @@ for (const side of [-1, 1]) {
 
       animate();
 
-      addEventListener('resize', () => {
-        camera.aspect = innerWidth / innerHeight;
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
         camera.updateProjectionMatrix();
-        renderer.setSize(innerWidth, innerHeight);
+        renderer.setSize(window.innerWidth, window.innerHeight);
       });
     } catch (error) {
-      const errorBox = document.querySelector('#error');
       errorBox.style.display = 'block';
       errorBox.textContent = 'Ошибка запуска: ' + error.message;
     }
