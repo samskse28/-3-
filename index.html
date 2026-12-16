@@ -51,7 +51,9 @@
 
       const controls = new PointerLockControls(camera, document.body);
       const panel = document.querySelector('#panel');
-      document.querySelector('#start').addEventListener('click', () => controls.lock());
+JavaScriptdocument.querySelector('#start').addEventListener('click', () => {
+  if (!controls.isLocked) controls.lock();
+});
       controls.addEventListener('lock', () => panel.style.display = 'none');
       controls.addEventListener('unlock', () => panel.style.display = 'block');
 
