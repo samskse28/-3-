@@ -53,6 +53,7 @@
 
       const controls = new PointerLockControls(camera, document.body);
       const panel = document.querySelector('#panel');
+
       document.querySelector('#start').addEventListener('click', () => {
         if (!controls.isLocked) controls.lock();
       });
@@ -66,7 +67,9 @@
 
       const wall = new THREE.MeshStandardMaterial({ color: 0x777a76, roughness: 0.95 });
       const floor = new THREE.MeshStandardMaterial({ color: 0x454947, roughness: 1 });
-      const ceilingMaterial = new THREE.MeshStandardMaterial({ color: 0x626662, roughness: 1, side: THREE.DoubleSide });
+      const ceilingMaterial = new THREE.MeshStandardMaterial({
+        color: 0x626662, roughness: 1, side: THREE.DoubleSide
+      });
       const metal = new THREE.MeshStandardMaterial({ color: 0x353c40, metalness: 0.4, roughness: 0.6 });
       const mattress = new THREE.MeshStandardMaterial({ color: 0x66716c, roughness: 0.9 });
       const windowMaterial = new THREE.MeshStandardMaterial({ color: 0x52636a, emissive: 0x101a1e });
@@ -74,6 +77,10 @@
 
       const solidWalls = [];
       const doors = [];
+      const roomPositions = [-20, -10, 0, 10, 20];
+      const corridorLength = 50;
+      const corridorEnd = corridorLength / 2;
+      const playerRadius = 0.35;
 
       function box(x, y, z, width, height, depth, material) {
         const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
@@ -92,13 +99,12 @@
       }
 
       function isBlocked(x, z) {
-        const radius = 0.35;
         return solidWalls.some(obstacle => {
-          const nearestX = THREE.MathUtils.clamp(x, obstacle.minX, obstacle.maxX);
-          const nearestZ = THREE.MathUtils.clamp(z, obstacle.minZ, obstacle.maxZ);
-          const dx = x - nearestX;
-          const dz = z - nearestZ;
-          return dx * dx + dz * dz < radius * radius;
+          const nearX = THREE.MathUtils.clamp(x, obstacle.minX, obstacle.maxX);
+          const nearZ = THREE.MathUtils.clamp(z, obstacle.minZ, obstacle.maxZ);
+          const dx = x - nearX;
+          const dz = z - nearZ;
+          return dx * dx + dz * dz < playerRadius * playerRadius;
         });
       }
 
@@ -122,31 +128,25 @@
         topBar.position.set(0, 3.05, 0);
         group.add(topBar);
 
-        // Дверь сдвигается вдоль стены при открытии
         group.position.set(side * 4.5, 0, z);
         scene.add(group);
 
         const door = {
-         group,
-         side,
-         z,
-         open: false,
-         barPositions,
-         closedZ: z,
-         openZ: z + side * 3.4,
-         currentZ: z,
+          group,
+          side,
+          z,
+          open: false,
+          barPositions,
+          closedZ: z,
+          openZ: z + side * 3.8,
+          currentZ: z,
           targetZ: z
-         };
-
+        };
         doors.push(door);
         return door;
       }
 
-      const corridorLength = 50;
-      const corridorEnd = corridorLength / 2;
-      const roomPositions = [-20, -10, 0, 10, 20];
-
-      // Пол, потолок и торцы коридора
+      // Коридор: пол, потолок и торцевые стены
       box(0, -0.15, 0, 9, 0.3, corridorLength, floor);
       box(0, 4.1, 0, 9, 0.3, corridorLength, ceilingMaterial);
       box(0, 2, -corridorEnd, 9, 4, 0.3, wall);
@@ -154,13 +154,15 @@
       addSolidWall(0, -corridorEnd, 9, 0.3);
       addSolidWall(0, corridorEnd, 9, 0.3);
 
-      // Камеры и дверные проёмы
+      // Камеры и проходы по обе стороны коридора
       for (const side of [-1, 1]) {
         for (const z of roomPositions) {
           const z1 = z - 3.25;
           const z2 = z + 3.25;
+
           box(side * 4.35, 2, z1, 0.3, 4, 3.5, wall);
           addSolidWall(side * 4.35, z1, 0.3, 3.5);
+
           box(side * 4.35, 2, z2, 0.3, 4, 3.5, wall);
           addSolidWall(side * 4.35, z2, 0.3, 3.5);
         }
@@ -190,7 +192,7 @@
         }
       }
 
-      // Потолочные лампы
+      // Лампы на потолке
       for (const z of roomPositions) {
         box(0, 3.88, z, 1.2, 0.08, 0.35, lampMaterial);
       }
@@ -217,11 +219,10 @@
           }
         }
 
-        // Закрытые двери блокируют вход; открытые не добавляют препятствие
         for (const door of doors) {
           if (!door.open) {
             for (const barZ of door.barPositions) {
-              addSolidWall(door.group.position.x, door.z + barZ, 0.08, 0.08);
+              addSolidWall(door.group.position.x, door.group.position.z + barZ, 0.08, 0.08);
             }
           }
         }
@@ -249,13 +250,9 @@
           }
 
           if (nearestDoor) {
-           nearestDoor.open = !nearestDoor.open;
-           nearestDoor.targetZ = nearestDoor.open ? nearestDoor.openZ : nearestDoor.closedZ;
-           updateDoorCollisions();
-         }
-
-          updateDoorCollisions();
-
+            nearestDoor.open = !nearestDoor.open;
+            nearestDoor.targetZ = nearestDoor.open ? nearestDoor.openZ : nearestDoor.closedZ;
+            updateDoorCollisions();
           }
         }
       });
@@ -270,6 +267,7 @@
         requestAnimationFrame(animate);
         const delta = Math.min(clock.getDelta(), 0.05);
 
+        // Движение игрока и столкновения
         if (controls.isLocked) {
           const oldX = camera.position.x;
           const oldZ = camera.position.z;
@@ -280,23 +278,33 @@
           if (keys.KeyA || keys.ArrowLeft) controls.moveRight(-speed);
           if (keys.KeyD || keys.ArrowRight) controls.moveRight(speed);
 
-          const nextX = THREE.MathUtils.clamp(camera.position.x, -7.5, 7.5);
-          const nextZ = THREE.MathUtils.clamp(camera.position.z, -corridorEnd + 1, corridorEnd - 1);
+          const targetX = THREE.MathUtils.clamp(camera.position.x, -7.5, 7.5);
+          const targetZ = THREE.MathUtils.clamp(camera.position.z, -corridorEnd + 1, corridorEnd - 1);
 
-          if (isBlocked(nextX, oldZ)) camera.position.x = oldX;
-          else camera.position.x = nextX;
+          if (isBlocked(targetX, oldZ)) camera.position.x = oldX;
+          else camera.position.x = targetX;
 
-          if (isBlocked(camera.position.x, nextZ)) camera.position.z = oldZ;
-          else camera.position.z = nextZ;
+          if (isBlocked(camera.position.x, targetZ)) camera.position.z = oldZ;
+          else camera.position.z = targetZ;
 
           camera.position.y = 1.65;
         }
-       for (const door of doors) {
-       const difference = door.targetZ - door.currentZ;
-       door.currentZ += difference * Math.min(1, delta * 4);
-       door.group.position.z = door.currentZ;
-      }
- 
+
+        // Плавно сдвигаем двери к целевой позиции
+        let doorsMoved = false;
+        for (const door of doors) {
+          const difference = door.targetZ - door.currentZ;
+          if (Math.abs(difference) > 0.005) {
+            door.currentZ += difference * Math.min(1, delta * 4);
+            door.group.position.z = door.currentZ;
+            doorsMoved = true;
+          } else {
+            door.currentZ = door.targetZ;
+            door.group.position.z = door.currentZ;
+          }
+        }
+
+        if (doorsMoved) updateDoorCollisions();
         renderer.render(scene, camera);
       }
 
