@@ -76,7 +76,7 @@
     <p>10 камер и длинный коридор</p>
     <button id="start">Войти</button>
   </div>
-  <div id="help">WASD — ходить · мышь — смотреть · E — дверь / щиток · F — выбранный тумблер света · Esc — освободить курсор</div>
+  <div id="help">WASD — ходить · мышь — смотреть · E — дверь / щиток · F — выбранный тумблер · Esc — освободить курсор</div>
   <div id="crosshair">+</div>
   <div id="error"></div>
   <script type="module">
@@ -155,27 +155,27 @@
       const corridorLamps = [];
       const beaconLamps = [];
 
-      // Компактный настенный щиток около точки появления.
+      // Щиток уменьшен и размещён на стене рядом с появлением игрока.
       const breakerX = -4.08;
       const breakerZ = 5;
-      const breakerWidth = 0.9;
-      const breakerHeight = 1.05;
-      const breakerDepth = 0.13;
+      const breakerWidth = 0.78;
+      const breakerHeight = 0.9;
+      const breakerDepth = 0.12;
       const breakerHingeSide = 1;
       const breakerSwitches = [];
       const breakerSwitchMaterials = [];
+      const breakerOpenAngle = -1.05;
       let breakerOpen = false;
+      let breakerDoorTarget = 0;
       let emergencyMode = false;
 
       const breakerDoorPivot = new THREE.Group();
       breakerDoorPivot.position.set(
         breakerX + breakerHingeSide * breakerWidth / 2,
         1.65,
-        breakerZ - breakerDepth / 2 - 0.025
+        breakerZ - breakerDepth / 2 - 0.018
       );
       scene.add(breakerDoorPivot);
-
-      let breakerDoorTarget = 0;
 
       function box(x, y, z, width, height, depth, material) {
         const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
@@ -247,38 +247,82 @@
       box(0, 2, -corridorEnd, 9, 4, 0.3, wall);
       box(0, 2, corridorEnd, 9, 4, 0.3, wall);
 
-      // Корпус щитка закреплён на стене; дверца отдельно вращается на боковой петле.
-      addSolidWall(breakerX, breakerZ, 0.22, 0.78);
+      // Корпус щитка.
+      addSolidWall(breakerX, breakerZ, 0.22, 0.72);
       box(breakerX, 1.65, breakerZ, breakerDepth, breakerHeight, breakerWidth, metal);
 
+      // Компактная дверца закреплена краем на петле.
       const breakerDoorMaterial = new THREE.MeshStandardMaterial({
-        color: 0x52605c,
-        metalness: 0.55,
-        roughness: 0.4
+        color: 0x89918d,
+        metalness: 0.32,
+        roughness: 0.68
       });
       const breakerDoor = new THREE.Mesh(
-        new THREE.BoxGeometry(0.06, breakerHeight - 0.08, breakerWidth - 0.08),
+        new THREE.BoxGeometry(0.045, breakerHeight - 0.055, breakerWidth - 0.055),
         breakerDoorMaterial
       );
       breakerDoor.position.set(
-        -breakerHingeSide * (breakerWidth - 0.08) / 2,
+        -breakerHingeSide * (breakerWidth - 0.055) / 2,
         0,
         0
       );
       breakerDoorPivot.add(breakerDoor);
 
-      const handle = new THREE.Mesh(
-        new THREE.BoxGeometry(0.035, 0.16, 0.12),
-        new THREE.MeshStandardMaterial({ color: 0x252b29, metalness: 0.3, roughness: 0.55 })
+      const warningPlate = new THREE.Mesh(
+        new THREE.BoxGeometry(0.012, 0.22, 0.2),
+        new THREE.MeshStandardMaterial({
+          color: 0xe7dca7,
+          emissive: 0x25200c,
+          roughness: 0.8
+        })
       );
-      handle.position.set(-breakerHingeSide * (breakerWidth - 0.18), 0, 0.015);
-      breakerDoorPivot.add(handle);
+      warningPlate.position.set(-0.027, 0.06, 0);
+      breakerDoorPivot.add(warningPlate);
 
+      const lightningBolt = new THREE.Mesh(
+        new THREE.BoxGeometry(0.018, 0.14, 0.035),
+        new THREE.MeshStandardMaterial({
+          color: 0x252522,
+          emissive: 0x111111
+        })
+      );
+      lightningBolt.position.set(-0.015, 0.06, 0);
+      breakerDoorPivot.add(lightningBolt);
+
+      // Небольшой внутренний индикатор аварийного режима.
       const breakerIndicator = new THREE.MeshStandardMaterial({
         color: 0x333333,
         emissive: 0x000000
       });
-      box(breakerX + 0.095, 1.98, breakerZ - 0.25, 0.035, 0.12, 0.12, breakerIndicator);
+      box(breakerX + 0.09, 1.94, breakerZ - 0.24, 0.025, 0.08, 0.08, breakerIndicator);
+
+      // Подписи прямо на панели внутри щитка: П1–П5 соответствуют плафонам по порядку.
+      const labelCanvas = document.createElement('canvas');
+      labelCanvas.width = 256;
+      labelCanvas.height = 256;
+      const labelContext = labelCanvas.getContext('2d');
+
+      function makePanelLabel(text) {
+        labelContext.clearRect(0, 0, 256, 256);
+        labelContext.fillStyle = '#d7dfd9';
+        labelContext.font = 'bold 118px Arial';
+        labelContext.textAlign = 'center';
+        labelContext.textBaseline = 'middle';
+        labelContext.fillText(text, 128, 128);
+
+        const texture = new THREE.CanvasTexture(labelCanvas);
+        texture.colorSpace = THREE.SRGBColorSpace;
+
+        return new THREE.Mesh(
+          new THREE.PlaneGeometry(0.25, 0.1),
+          new THREE.MeshBasicMaterial({
+            map: texture,
+            transparent: true,
+            side: THREE.DoubleSide,
+            depthWrite: false
+          })
+        );
+      }
 
       // Камеры и дверные проёмы по обе стороны коридора.
       for (const side of [-1, 1]) {
@@ -328,7 +372,7 @@
         }
       }
 
-      // Пять коридорных плафонов с отдельными обычными и красными источниками света.
+      // Пять коридорных плафонов, каждый переключается отдельно.
       for (let i = 0; i < roomPositions.length; i++) {
         const z = roomPositions[i];
 
@@ -355,16 +399,14 @@
         });
       }
 
-      // Видимые тумблеры внутри щитка: каждый управляет одним плафоном.
+      // Пять маленьких подписанных рычажков внутри щитка.
       for (let i = 0; i < corridorLamps.length; i++) {
-        const rowZ = breakerZ - 0.28 + i * 0.14;
+        const rowZ = breakerZ - 0.25 + i * 0.125;
 
-        const rowLabel = new THREE.Mesh(
-          new THREE.BoxGeometry(0.025, 0.055, 0.34),
-          new THREE.MeshStandardMaterial({ color: 0x9ca5a0, roughness: 0.8 })
-        );
-        rowLabel.position.set(breakerX + 0.09, 1.95, rowZ);
-        scene.add(rowLabel);
+        const label = makePanelLabel('П' + (i + 1));
+        label.position.set(breakerX + 0.1, 1.65, rowZ);
+        label.rotation.y = Math.PI / 2;
+        scene.add(label);
 
         const switchMaterial = new THREE.MeshStandardMaterial({
           color: 0x62bd70,
@@ -374,21 +416,28 @@
         breakerSwitchMaterials.push(switchMaterial);
 
         const lever = new THREE.Mesh(
-          new THREE.BoxGeometry(0.08, 0.12, 0.08),
+          new THREE.BoxGeometry(0.045, 0.09, 0.055),
           switchMaterial
         );
-        lever.position.set(breakerX + 0.14, 1.65, rowZ);
+        lever.position.set(breakerX + 0.145, 1.65, rowZ);
         lever.userData.lampIndex = i;
         scene.add(lever);
         breakerSwitches.push(lever);
       }
+
+      // Подпись аварийного режима на внутренней панели.
+      const emergencyLabel = makePanelLabel('АВАРИЯ');
+      emergencyLabel.scale.set(1.45, 0.52, 1);
+      emergencyLabel.position.set(breakerX + 0.1, 1.65, breakerZ + 0.29);
+      emergencyLabel.rotation.y = Math.PI / 2;
+      scene.add(emergencyLabel);
 
       function rebuildCollisions() {
         solidWalls.length = 0;
 
         addSolidWall(0, -corridorEnd, 9, 0.3);
         addSolidWall(0, corridorEnd, 9, 0.3);
-        addSolidWall(breakerX, breakerZ, 0.22, 0.78);
+        addSolidWall(breakerX, breakerZ, 0.22, 0.72);
 
         for (const side of [-1, 1]) {
           for (const z of roomPositions) {
@@ -439,7 +488,7 @@
       function updateSwitchAppearance(index) {
         const isOn = corridorLamps[index].normalOn;
         const lever = breakerSwitches[index];
-        lever.position.x = breakerX + (isOn ? 0.14 : 0.08);
+        lever.position.x = breakerX + (isOn ? 0.145 : 0.105);
         breakerSwitchMaterials[index].color.setHex(isOn ? 0x62bd70 : 0x7d4747);
         breakerSwitchMaterials[index].emissive.setHex(isOn ? 0x14351a : 0x270909);
       }
@@ -483,7 +532,6 @@
           updateLampVisuals(corridorLamps[index]);
           updateSwitchAppearance(index);
         } else {
-          // Если смотреть прямо на щиток, F переключает общий аварийный режим.
           toggleEmergencyMode();
         }
       }
@@ -493,6 +541,7 @@
       window.addEventListener('keydown', event => {
         keys[event.code] = true;
 
+        // E управляет щитком поблизости, иначе — ближайшей дверью камеры.
         if (event.code === 'KeyE' && controls.isLocked && !event.repeat) {
           const nearBreaker = Math.hypot(
             camera.position.x - breakerX,
@@ -501,7 +550,7 @@
 
           if (nearBreaker) {
             breakerOpen = !breakerOpen;
-            breakerDoorTarget = breakerOpen ? -breakerHingeSide * 1.25 : 0;
+            breakerDoorTarget = breakerOpen ? breakerOpenAngle : 0;
           } else {
             let nearestDoor = null;
             let nearestDistance = 2.5;
@@ -563,6 +612,7 @@
           camera.position.y = 1.65;
         }
 
+        // Дверца щитка плавно вращается вокруг боковой петли.
         const hingeDifference = breakerDoorTarget - breakerDoorPivot.rotation.y;
         if (Math.abs(hingeDifference) > 0.005) {
           breakerDoorPivot.rotation.y += hingeDifference * Math.min(1, delta * 5);
@@ -570,6 +620,7 @@
           breakerDoorPivot.rotation.y = breakerDoorTarget;
         }
 
+        // Двери камер плавно сдвигаются, как и в исходной версии.
         let doorsMoved = false;
 
         for (const door of doors) {
