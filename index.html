@@ -174,12 +174,19 @@ function isBlocked(x, z) {
         const delta = Math.min(clock.getDelta(), 0.05);
 
         if (controls.isLocked) {
+          const prevX = camera.position.x;
+          const prevZ = camera.position.z;
           const speed = 4 * delta;
 
           if (keys.KeyW || keys.ArrowUp) controls.moveForward(speed);
           if (keys.KeyS || keys.ArrowDown) controls.moveForward(-speed);
           if (keys.KeyA || keys.ArrowLeft) controls.moveRight(-speed);
           if (keys.KeyD || keys.ArrowRight) controls.moveRight(speed);
+          if (isBlocked(camera.position.x, camera.position.z)) {
+           camera.position.x = prevX;
+           camera.position.z = prevZ;
+          }
+
 
           // Ограничиваем игрока пределами блока, но не запираем на спавне
           camera.position.x = THREE.MathUtils.clamp(camera.position.x, -7.5, 7.5);
