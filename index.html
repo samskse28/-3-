@@ -163,7 +163,7 @@
       const corridorLamps = [];
       const beaconLamps = [];
 
-      // Узкий новый коридор и уменьшенная комната охраны справа.
+      // Новый узкий коридор и уменьшенная комната охраны.
       const branchLength = 24;
       const branchStartZ = corridorEnd + 0.15;
       const branchEndZ = branchStartZ + branchLength;
@@ -172,23 +172,25 @@
       const branchCenterZ = branchStartZ + branchLength / 2;
 
       const guardRoomMinX = branchHalfWidth;
-      const guardRoomMaxX = 9.5;
+      const guardRoomMaxX = 8.5;
       const guardRoomMinZ = branchStartZ + 7;
-      const guardRoomMaxZ = branchStartZ + 14;
+      const guardRoomMaxZ = branchStartZ + 13;
       const guardRoomWidth = guardRoomMaxX - guardRoomMinX;
       const guardRoomLength = guardRoomMaxZ - guardRoomMinZ;
       const guardRoomCenterX = (guardRoomMinX + guardRoomMaxX) / 2;
       const guardRoomCenterZ = (guardRoomMinZ + guardRoomMaxZ) / 2;
 
-      // Входная дверь в правой стене узкого нового коридора.
-      const guardDoorZ = guardRoomMinZ + 1.25;
-      const guardDoorWidth = 1.35;
+      // Дверной проём справа в новом коридоре.
+      const guardDoorZ = guardRoomMinZ + 1.3;
+      const guardDoorWidth = 1.3;
       const guardDoorHeight = 2.6;
+      const guardDoorMinZ = guardDoorZ - guardDoorWidth / 2;
+      const guardDoorMaxZ = guardDoorZ + guardDoorWidth / 2;
       const guardDoorX = branchHalfWidth;
+      const guardDoorClosedX = guardDoorX + 0.09;
       const guardDoorOpenX = guardDoorX + 1.45;
       let guardDoorOpen = false;
-      let guardDoorTargetX = guardDoorX;
-      let guardDoorCurrentX = guardDoorX;
+      let guardDoorTargetX = guardDoorClosedX;
 
       // Настенный щиток.
       const breakerX = -4.08;
@@ -275,7 +277,7 @@
         return door;
       }
 
-      // Основной коридор с проходом по центру торцевой стены.
+      // Основной коридор и широкий торцевой проход к новому.
       box(0, -0.15, 0, 9, 0.3, corridorLength, floor);
       box(0, 4.1, 0, 9, 0.3, corridorLength, ceilingMaterial);
       box(0, 2, -corridorEnd, 9, 4, 0.3, wall);
@@ -283,36 +285,34 @@
       box(3, 2, corridorEnd, 3, 4, 0.3, wall);
       box(0, 3.5, corridorEnd, 3, 1, 0.3, wall);
 
-      // Новый коридор шириной 5 м с дверью в правой стене.
-      box(0, -0.15, branchCenterZ, branchWidth, 0.3, branchLength, floor);
-      box(0, 4.1, branchCenterZ, branchWidth, 0.3, branchLength, ceilingMaterial);
-
-      const guardDoorZ = guardRoomMinZ + 1.25;
-      const guardDoorMinZ = guardDoorZ - guardDoorWidth / 2;
-      const guardDoorMaxZ = guardDoorZ + guardDoorWidth / 2;
-      const branchWallSideLength = branchLength - guardDoorWidth;
-
-      box(
-        -branchHalfWidth, 2, branchCenterZ,
-        0.25, 4, branchLength, wall
-      );
-
-      // Правая стена коридора прорезана только в месте дверного проёма.
-      box(
-        branchHalfWidth, 2,
-        (branchStartZ + guardDoorMinZ) / 2,
-        0.25, 4, guardDoorMinZ - branchStartZ, wall
-      );
-      box(
-        branchHalfWidth, 2,
-        (guardDoorMaxZ + branchEndZ) / 2,
-        0.25, 4, branchEndZ - guardDoorMaxZ, wall
-      );
-
-      // Торец нового коридора с закрытой стеной.
+      // Новый коридор шириной 5 м.
+      const branchFloorZ = branchCenterZ;
+      box(0, -0.15, branchFloorZ, branchWidth, 0.3, branchLength, floor);
+      box(0, 4.1, branchFloorZ, branchWidth, 0.3, branchLength, ceilingMaterial);
+      box(-branchHalfWidth, 2, branchFloorZ, 0.25, 4, branchLength, wall);
       box(0, 2, branchEndZ, branchWidth, 4, 0.3, wall);
 
-      // Компактная закрытая комната охраны справа от коридора.
+      // Правая стена нового коридора с дверным проёмом.
+      box(
+        branchHalfWidth,
+        2,
+        (branchStartZ + guardDoorMinZ) / 2,
+        0.25,
+        4,
+        guardDoorMinZ - branchStartZ,
+        wall
+      );
+      box(
+        branchHalfWidth,
+        2,
+        (guardDoorMaxZ + branchEndZ) / 2,
+        0.25,
+        4,
+        branchEndZ - guardDoorMaxZ,
+        wall
+      );
+
+      // Компактная закрытая комната охраны за дверью.
       const guardRoomWallMaterial = new THREE.MeshStandardMaterial({
         color: 0x777a76,
         roughness: 0.95
@@ -320,61 +320,11 @@
 
       box(guardRoomCenterX, -0.15, guardRoomCenterZ, guardRoomWidth, 0.3, guardRoomLength, floor);
       box(guardRoomCenterX, 4.1, guardRoomCenterZ, guardRoomWidth, 0.3, guardRoomLength, ceilingMaterial);
-
-      // Наружная стена и задняя стена комнаты.
       box(guardRoomMaxX, 2, guardRoomCenterZ, 0.3, 4, guardRoomLength, guardRoomWallMaterial);
       box(guardRoomCenterX, 2, guardRoomMaxZ, guardRoomWidth, 4, 0.3, guardRoomWallMaterial);
+      box(guardRoomMinX, 2, guardRoomCenterZ, 0.3, 4, guardRoomLength, guardRoomWallMaterial);
 
-      // Стена между комнатой и коридором с проёмом под дверь.
-      const roomWallLeftX = guardRoomMinX + 0.12;
-      box(
-        roomWallLeftX,
-        2,
-        (guardRoomMinZ + guardDoorMinZ) / 2,
-        0.18,
-        4,
-        guardDoorMinZ - guardRoomMinZ,
-        guardRoomWallMaterial
-      );
-      box(
-        roomWallLeftX,
-        2,
-        (guardDoorMaxZ + guardRoomMaxZ) / 2,
-        0.18,
-        4,
-        guardRoomMaxZ - guardDoorMaxZ,
-        guardRoomWallMaterial
-      );
-
-      // Раздвижная створка закрывает обзор на комнату, пока не нажата E.
-      const guardDoorGroup = new THREE.Group();
-      guardDoorGroup.position.set(guardDoorX, 0, guardDoorZ);
-      scene.add(guardDoorGroup);
-
-      const guardDoorMaterial = new THREE.MeshStandardMaterial({
-        color: 0x343b39,
-        metalness: 0.48,
-        roughness: 0.55
-      });
-      const guardDoorPanel = new THREE.Mesh(
-        new THREE.BoxGeometry(0.14, guardDoorHeight, guardDoorWidth),
-        guardDoorMaterial
-      );
-      guardDoorPanel.position.y = guardDoorHeight / 2;
-      guardDoorGroup.add(guardDoorPanel);
-
-      const guardDoorHandle = new THREE.Mesh(
-        new THREE.BoxGeometry(0.06, 0.28, 0.07),
-        new THREE.MeshStandardMaterial({
-          color: 0x171b19,
-          metalness: 0.6,
-          roughness: 0.4
-        })
-      );
-      guardDoorHandle.position.set(-0.09, 1.35, -guardDoorWidth * 0.32);
-      guardDoorGroup.add(guardDoorHandle);
-
-      // Стол и три монитора внутри комнаты.
+      // Небольшой стол и три монитора внутри комнаты.
       const deskMaterial = new THREE.MeshStandardMaterial({
         color: 0x3a403e,
         metalness: 0.25,
@@ -387,15 +337,43 @@
         roughness: 0.55
       });
 
-      box(guardRoomCenterX + 0.7, 0.78, guardRoomCenterZ + 1.35, 1.8, 0.14, 0.75, deskMaterial);
-      box(guardRoomCenterX - 0.05, 0.39, guardRoomCenterZ + 1.35, 0.12, 0.68, 0.12, metal);
-      box(guardRoomCenterX + 1.45, 0.39, guardRoomCenterZ + 1.35, 0.12, 0.68, 0.12, metal);
+      box(guardRoomCenterX, 0.76, guardRoomCenterZ + 1.45, 1.6, 0.14, 0.65, deskMaterial);
+      box(guardRoomCenterX - 0.68, 0.38, guardRoomCenterZ + 1.45, 0.1, 0.68, 0.1, metal);
+      box(guardRoomCenterX + 0.68, 0.38, guardRoomCenterZ + 1.45, 0.1, 0.68, 0.1, metal);
 
       for (let i = 0; i < 3; i++) {
-        const monitorX = guardRoomCenterX + 0.05 + i * 0.55;
-        box(monitorX, 1.22, guardRoomCenterZ + 1.18, 0.45, 0.34, 0.07, monitorMaterial);
-        box(monitorX, 1.02, guardRoomCenterZ + 1.25, 0.06, 0.18, 0.06, metal);
+        const monitorX = guardRoomCenterX - 0.48 + i * 0.48;
+        box(monitorX, 1.16, guardRoomCenterZ + 1.25, 0.38, 0.3, 0.06, monitorMaterial);
+        box(monitorX, 0.98, guardRoomCenterZ + 1.3, 0.05, 0.18, 0.05, metal);
       }
+
+      // Дверь сдвигается вдоль правой стены, не в комнату и не поперёк прохода.
+      const guardDoorGroup = new THREE.Group();
+      guardDoorGroup.position.set(guardDoorClosedX, 0, guardDoorZ);
+      scene.add(guardDoorGroup);
+
+      const guardDoorMaterial = new THREE.MeshStandardMaterial({
+        color: 0x343b39,
+        metalness: 0.48,
+        roughness: 0.55
+      });
+      const guardDoorPanel = new THREE.Mesh(
+        new THREE.BoxGeometry(0.12, guardDoorHeight, guardDoorWidth),
+        guardDoorMaterial
+      );
+      guardDoorPanel.position.y = guardDoorHeight / 2;
+      guardDoorGroup.add(guardDoorPanel);
+
+      const guardDoorHandle = new THREE.Mesh(
+        new THREE.BoxGeometry(0.06, 0.25, 0.06),
+        new THREE.MeshStandardMaterial({
+          color: 0x171b19,
+          metalness: 0.6,
+          roughness: 0.4
+        })
+      );
+      guardDoorHandle.position.set(-0.08, 1.35, -guardDoorWidth * 0.3);
+      guardDoorGroup.add(guardDoorHandle);
 
       // Щиток.
       const breakerCaseMaterial = new THREE.MeshStandardMaterial({
@@ -470,7 +448,7 @@
       doorInset.position.set(-breakerWidth / 2 - 0.045, 0, 0);
       breakerDoorPivot.add(doorInset);
 
-      const handle = new THREE.Mesh(
+      const breakerHandle = new THREE.Mesh(
         new THREE.BoxGeometry(0.035, 0.14, 0.1),
         new THREE.MeshStandardMaterial({
           color: 0x202321,
@@ -478,8 +456,8 @@
           roughness: 0.35
         })
       );
-      handle.position.set(-breakerWidth + 0.12, 0, 0.04);
-      breakerDoorPivot.add(handle);
+      breakerHandle.position.set(-breakerWidth + 0.12, 0, 0.04);
+      breakerDoorPivot.add(breakerHandle);
 
       const warningPlate = new THREE.Mesh(
         new THREE.BoxGeometry(0.018, 0.2, 0.2),
@@ -764,12 +742,11 @@
         );
         addSolidWall(0, branchEndZ, branchWidth, 0.3);
 
-        // Компактная комната, вход только через дверь.
+        // Комната: боковая и задняя стены.
         addSolidWall(guardRoomMaxX, guardRoomCenterZ, 0.3, guardRoomLength);
         addSolidWall(guardRoomCenterX, guardRoomMaxZ, guardRoomWidth, 0.3);
-        addSolidWall(guardRoomMinX, guardRoomCenterZ, 0.3, guardRoomLength);
 
-        // Дверь блокирует проход, пока закрыта.
+        // Закрытая дверь в проёме блокирует вход физически.
         if (!guardDoorOpen) {
           addSolidWall(guardDoorCurrentX, guardDoorZ, 0.16, guardDoorWidth);
         }
@@ -894,7 +871,7 @@
 
           if (isNearGuardDoor()) {
             guardDoorOpen = !guardDoorOpen;
-            guardDoorTargetX = guardDoorOpen ? guardDoorOpenX : guardDoorX + 1.45;
+            guardDoorTargetX = guardDoorOpen ? guardDoorOpenX : guardDoorClosedX;
             rebuildCollisions();
             return;
           }
