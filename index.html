@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Тюремный мокап — 3D</title>
+  <style>
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #111; font-family: system-ui, sans-serif; }
+    #ui { position: fixed; inset: 0; display: grid; place-items: center; color: white; pointer-events: none; }
+    #panel { pointer-events: auto; text-align: center; background: #15191ddd; border: 1px solid #57616a; padding: 22px 28px; border-radius: 12px; }
+    #panel button { font: inherit; padding: 10px 20px; cursor: pointer; }
+    #help { position: fixed; left: 14px; bottom: 12px; color: #fff; background: #111b; padding: 8px 11px; border-radius: 8px; font-size: 13px; }
+    #crosshair { position: fixed; left: 50%; top: 50%; color: white; transform: translate(-50%,-50%); pointer-events: none; }
+  </style>
+</head>
+<body>
+  <div id="ui"><div id="panel">
+    <h2>Тюремный блок</h2>
+    <p>Прогулка по коридору и камерам</p>
+    <button id="start">Войти</button>
+  </div></div>
+  <div id="help">WASD — ходить · мышь — смотреть · Esc — освободить курсор</div>
+  <div id="crosshair">+</div>
+
+  <script type="module">
+    import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+    import { PointerLockControls } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/PointerLockControls.js';
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x15191d);
+    scene.fog = new THREE.Fog(0x15191d, 15, 42);
+
+    const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 100);
+    camera.position.set(0, 1.65, 8);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new PointerLockControls(camera, document.body);
+    const ui = document.querySelector('#ui');
+    document.querySelector('#start').onclick = () => controls.lock();
+    controls.addEventListener('lock', () => ui.style.display = 'none');
+    controls.addEventListener('unlock', () => ui.style.display = 'grid');
+
+    scene.add(new THREE.HemisphereLight(0xb9c9d8, 0x29221d, 1.6));
+    const lamp = new THREE.DirectionalLight(0xffe6c2, 2.2);
+    lamp.position.set(-5, 10, 4);
+    lamp.castShadow = true;
+    scene.add(lamp);
+
+    const materials = {
+      wall: new THREE.MeshStandardMaterial({ color: 0x777a76, roughness: 0.95 }),
+      floor: new THREE.MeshStandardMaterial({ color: 0x454947, roughness: 1 }),
+      metal: new THREE.MeshStandardMaterial({ color: 0x353c40, metalness: 0.65, roughness: 0.45 }),
+      bed: new THREE.MeshStandardMaterial({ color: 0x66716c, roughness: 0.9 }),
+      light: new THREE.MeshStandardMaterial({ color: 0xffdf9a, emissive: 0x6a4310 })
+    };
+
+    function box(x, y, z, w, h, d, material, cast = true) {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+      mesh.position.set(x, y, z);
+      mesh.castShadow = cast;
+      mesh.receiveShadow = true;
+      scene.add(mesh);
+      return mesh;
+    }
+
+    // Коридор и стены
+    box(0, -0.15, 0, 9, 0.3, 32, materials.floor, false);
+    box(0, 4.1, 0, 9, 0.3, 32, materials.wall, false);
+    box(-4.35, 2, 0, 0.3, 4, 32, materials.wall);
+    box(4.35, 2, 0, 0.3, 4, 32, materials.wall);
+    box(0, 2, -16, 9, 4, 0.3, materials.wall);
+    box(0, 2, 16, 9, 4, 0.3, materials.wall);
+
+    // Камеры по обе стороны коридора: перегородки с проёмами и решётками
+    for (const side of [-1, 1]) {
+      const x = side * 6.1;
+      box(x, -0.12, 0, 3.5, 0.25, 32, materials.floor, false);
+      box(x, 4.1, 0, 3.5, 0.3, 32, materials.wall, false);
+      box(side * 7.85, 2, 0, 0.25, 4, 32, materials.wall);
+
+      for (const z of [-12, -4, 4, 12]) {
+        // Между камерами остаётся дверной проём в коридор
+        box(side * 4.85, 2, z - 2, 0.75, 4, 0.3, materials.wall);
+        box(side * 4.85, 2, z + 2, 0.75, 4, 0.3, materials.wall);
+        box(side * 5.2, 3.75, z, 1.3, 0.5, 0.3, materials.wall);
+
+        // Простая решётка двери
+        for (let i = 0; i < 6; i++) {
+          box(side * 4.52, 1.7, z - 1.25 + i * 0.5, 0.08, 2.5, 0.08, materials.metal);
+        }
+        box(side * 4.52, 0.45, z, 0.08, 0.08, 2.6, materials.metal);
+        box(side * 4.52, 2.95, z, 0.08, 0.08, 2.6, materials.metal);
+
+        // Кровать, матрас и небольшое окно в дальней стене камеры
+        box(side * 6.7, 0.45, z + 0.7, 1.7, 0.35, 2.5, materials.metal);
+        box(side * 6.7, 0.72, z + 0.7, 1.55, 0.18, 2.3, materials.bed);
+        box(side * 7.7, 2.65, z, 0.12, 0.9, 1.5, materials.metal);
+        box(side * 7.6, 2.65, z, 0.1, 0.75, 0.08, materials.metal);
+        box(side * 7.6, 2.65, z, 0.1, 0.08, 1.4, materials.metal);
+      }
+    }
+
+    // Потолочные лампы коридора
+    for (const z of [-12, -4, 4, 12]) {
+      box(0, 3.9, z, 1.2, 0.08, 0.35, materials.light, false);
+      const glow = new THREE.PointLight(0xffd99b, 22, 9);
+      glow.position.set(0, 3.5, z);
+      scene.add(glow);
+    }
+
+    const keys = {};
+    addEventListener('keydown', e => keys[e.code] = true);
+    addEventListener('keyup', e => keys[e.code] = false);
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = Math.min(clock.getDelta(), 0.05);
+      if (controls.isLocked) {
+        const speed = 4.2 * delta;
+        if (keys.KeyW || keys.ArrowUp) controls.moveForward(speed);
+        if (keys.KeyS || keys.ArrowDown) controls.moveForward(-speed);
+        if (keys.KeyA || keys.ArrowLeft) controls.moveRight(-speed);
+        if (keys.KeyD || keys.ArrowRight) controls.moveRight(speed);
+        camera.position.y = 1.65;
+        camera.position.x = THREE.MathUtils.clamp(camera.position.x, -7.5, 7.5);
+        camera.position.z = THREE.MathUtils.clamp(camera.position.z, -15.2, 15.2);
+      }
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+  </script>
+</body>
+</html>
