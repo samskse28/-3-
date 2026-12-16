@@ -28,7 +28,7 @@
     <p>10 камер и длинный коридор</p>
     <button id="start">Войти</button>
   </div>
-  <div id="help">WASD — ходить · мышь — смотреть · Esc — освободить курсор</div>
+  <div id="help">WASD — ходить · мышь — смотреть · E — дверь · Esc — освободить курсор</div>
   <div id="crosshair">+</div>
   <div id="error"></div>
 
@@ -53,7 +53,6 @@
 
       const controls = new PointerLockControls(camera, document.body);
       const panel = document.querySelector('#panel');
-
       document.querySelector('#start').addEventListener('click', () => {
         if (!controls.isLocked) controls.lock();
       });
@@ -61,22 +60,20 @@
       controls.addEventListener('unlock', () => panel.style.display = 'block');
 
       scene.add(new THREE.HemisphereLight(0xc4d0d6, 0x38332d, 2.0));
-
       const sunlight = new THREE.DirectionalLight(0xffe6c2, 1.5);
       sunlight.position.set(-5, 10, 4);
       scene.add(sunlight);
 
       const wall = new THREE.MeshStandardMaterial({ color: 0x777a76, roughness: 0.95 });
       const floor = new THREE.MeshStandardMaterial({ color: 0x454947, roughness: 1 });
-      const ceilingMaterial = new THREE.MeshStandardMaterial({
-        color: 0x626662,
-        roughness: 1,
-        side: THREE.DoubleSide
-      });
+      const ceilingMaterial = new THREE.MeshStandardMaterial({ color: 0x626662, roughness: 1, side: THREE.DoubleSide });
       const metal = new THREE.MeshStandardMaterial({ color: 0x353c40, metalness: 0.4, roughness: 0.6 });
       const mattress = new THREE.MeshStandardMaterial({ color: 0x66716c, roughness: 0.9 });
       const windowMaterial = new THREE.MeshStandardMaterial({ color: 0x52636a, emissive: 0x101a1e });
       const lampMaterial = new THREE.MeshStandardMaterial({ color: 0xffdf9a, emissive: 0x6a4310 });
+
+      const solidWalls = [];
+      const doors = [];
 
       function box(x, y, z, width, height, depth, material) {
         const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
@@ -85,62 +82,91 @@
         return mesh;
       }
 
+      function addSolidWall(x, z, width, depth) {
+        solidWalls.push({
+          minX: x - width / 2,
+          maxX: x + width / 2,
+          minZ: z - depth / 2,
+          maxZ: z + depth / 2
+        });
+      }
+
+      function isBlocked(x, z) {
+        const radius = 0.35;
+        return solidWalls.some(obstacle => {
+          const nearestX = THREE.MathUtils.clamp(x, obstacle.minX, obstacle.maxX);
+          const nearestZ = THREE.MathUtils.clamp(z, obstacle.minZ, obstacle.maxZ);
+          const dx = x - nearestX;
+          const dz = z - nearestZ;
+          return dx * dx + dz * dz < radius * radius;
+        });
+      }
+
+      function createDoor(side, z) {
+        const group = new THREE.Group();
+        const barPositions = [];
+
+        for (let i = 0; i < 7; i++) {
+          const barZ = -1.5 + i * 0.5;
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.8, 0.08), metal);
+          bar.position.set(0, 1.65, barZ);
+          group.add(bar);
+          barPositions.push(barZ);
+        }
+
+        const bottomBar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 3.1), metal);
+        bottomBar.position.set(0, 0.25, 0);
+        group.add(bottomBar);
+
+        const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 3.1), metal);
+        topBar.position.set(0, 3.05, 0);
+        group.add(topBar);
+
+        // Дверь сдвигается вдоль стены при открытии
+        group.position.set(side * 4.5, 0, z);
+        scene.add(group);
+
+        const door = { group, side, z, open: false, barPositions };
+        doors.push(door);
+        return door;
+      }
+
       const corridorLength = 50;
       const corridorEnd = corridorLength / 2;
       const roomPositions = [-20, -10, 0, 10, 20];
-      const solidWalls = [];
 
-function addSolidWall(x, z, width, depth) {
-  solidWalls.push({
-    minX: x - width / 2,
-    maxX: x + width / 2,
-    minZ: z - depth / 2,
-    maxZ: z + depth / 2
-  });
-}
-
-function isBlocked(x, z) {
-  const radius = 0.35;
-
-  return solidWalls.some(wall => {
-    const nearestX = THREE.MathUtils.clamp(x, wall.minX, wall.maxX);
-    const nearestZ = THREE.MathUtils.clamp(z, wall.minZ, wall.maxZ);
-    const dx = x - nearestX;
-    const dz = z - nearestZ;
-    return dx * dx + dz * dz < radius * radius;
-  });
-}
-
-      // Пол, потолок и торцевые стены коридора
+      // Пол, потолок и торцы коридора
       box(0, -0.15, 0, 9, 0.3, corridorLength, floor);
       box(0, 4.1, 0, 9, 0.3, corridorLength, ceilingMaterial);
       box(0, 2, -corridorEnd, 9, 4, 0.3, wall);
       box(0, 2, corridorEnd, 9, 4, 0.3, wall);
+      addSolidWall(0, -corridorEnd, 9, 0.3);
+      addSolidWall(0, corridorEnd, 9, 0.3);
 
-      // Камеры и проёмы по обе стороны коридора
+      // Камеры и дверные проёмы
       for (const side of [-1, 1]) {
         for (const z of roomPositions) {
-          box(side * 4.35, 2, z - 3.25, 0.3, 4, 3.5, wall);
-          addSolidWall(side * 4.35, z - 3.25, 0.3, 3.5);
-          box(side * 4.35, 2, z + 3.25, 0.3, 4, 3.5, wall);
-          addSolidWall(side * 4.35, z + 3.25, 0.3, 3.5);
+          const z1 = z - 3.25;
+          const z2 = z + 3.25;
+          box(side * 4.35, 2, z1, 0.3, 4, 3.5, wall);
+          addSolidWall(side * 4.35, z1, 0.3, 3.5);
+          box(side * 4.35, 2, z2, 0.3, 4, 3.5, wall);
+          addSolidWall(side * 4.35, z2, 0.3, 3.5);
         }
 
         box(side * 6.1, -0.12, 0, 3.5, 0.25, corridorLength, floor);
         box(side * 6.1, 4.1, 0, 3.5, 0.3, corridorLength, ceilingMaterial);
         box(side * 7.85, 2, 0, 0.25, 4, corridorLength, wall);
+        addSolidWall(side * 7.85, 0, 0.25, corridorLength);
 
         for (const z of roomPositions) {
           const dividerZ = z - 5;
           if (dividerZ > -corridorEnd + 0.5 && dividerZ < corridorEnd - 0.5) {
             box(side * 6.1, 2, dividerZ, 3.5, 4, 0.25, wall);
+            addSolidWall(side * 6.1, dividerZ, 3.5, 0.25);
           }
 
-          // Решётка у входа в комнату
-          for (let i = 0; i < 7; i++) {
-          box(side * 4.5, 1.65, z - 1.5 + i * 0.5, 0.08, 2.8, 0.08, metal);
-            addSolidWall(side * 4.5, z - 1.5 + i * 0.5, 0.08, 0.08);
-          }
+          createDoor(side, z);
 
           // Кровать, матрас и окно
           box(side * 6.6, 0.42, z + 1.6, 1.8, 0.32, 2.8, metal);
@@ -153,15 +179,72 @@ function isBlocked(x, z) {
         }
       }
 
-      // Лампы на потолке
+      // Потолочные лампы
       for (const z of roomPositions) {
         box(0, 3.88, z, 1.2, 0.08, 0.35, lampMaterial);
       }
 
+      function updateDoorCollisions() {
+        solidWalls.length = 0;
+
+        addSolidWall(0, -corridorEnd, 9, 0.3);
+        addSolidWall(0, corridorEnd, 9, 0.3);
+
+        for (const side of [-1, 1]) {
+          for (const z of roomPositions) {
+            addSolidWall(side * 4.35, z - 3.25, 0.3, 3.5);
+            addSolidWall(side * 4.35, z + 3.25, 0.3, 3.5);
+          }
+
+          addSolidWall(side * 7.85, 0, 0.25, corridorLength);
+
+          for (const z of roomPositions) {
+            const dividerZ = z - 5;
+            if (dividerZ > -corridorEnd + 0.5 && dividerZ < corridorEnd - 0.5) {
+              addSolidWall(side * 6.1, dividerZ, 3.5, 0.25);
+            }
+          }
+        }
+
+        // Закрытые двери блокируют вход; открытые не добавляют препятствие
+        for (const door of doors) {
+          if (!door.open) {
+            for (const barZ of door.barPositions) {
+              addSolidWall(door.group.position.x, door.z + barZ, 0.08, 0.08);
+            }
+          }
+        }
+      }
+
+      updateDoorCollisions();
+
       const keys = {};
       window.addEventListener('keydown', event => {
         keys[event.code] = true;
+
+        if (event.code === 'KeyE' && controls.isLocked && !event.repeat) {
+          let nearestDoor = null;
+          let nearestDistance = 2.5;
+
+          for (const door of doors) {
+            const dx = camera.position.x - door.side * 4.5;
+            const dz = camera.position.z - door.z;
+            const distance = Math.hypot(dx, dz);
+
+            if (distance < nearestDistance) {
+              nearestDoor = door;
+              nearestDistance = distance;
+            }
+          }
+
+          if (nearestDoor) {
+            nearestDoor.open = !nearestDoor.open;
+            nearestDoor.group.position.z = nearestDoor.z + (nearestDoor.open ? nearestDoor.side * 3.4 : 0);
+            updateDoorCollisions();
+          }
+        }
       });
+
       window.addEventListener('keyup', event => {
         keys[event.code] = false;
       });
@@ -173,23 +256,24 @@ function isBlocked(x, z) {
         const delta = Math.min(clock.getDelta(), 0.05);
 
         if (controls.isLocked) {
-          const prevX = camera.position.x;
-          const prevZ = camera.position.z;
+          const oldX = camera.position.x;
+          const oldZ = camera.position.z;
           const speed = 4 * delta;
 
           if (keys.KeyW || keys.ArrowUp) controls.moveForward(speed);
           if (keys.KeyS || keys.ArrowDown) controls.moveForward(-speed);
           if (keys.KeyA || keys.ArrowLeft) controls.moveRight(-speed);
           if (keys.KeyD || keys.ArrowRight) controls.moveRight(speed);
-          if (isBlocked(camera.position.x, camera.position.z)) {
-           camera.position.x = prevX;
-           camera.position.z = prevZ;
-          }
 
+          const nextX = THREE.MathUtils.clamp(camera.position.x, -7.5, 7.5);
+          const nextZ = THREE.MathUtils.clamp(camera.position.z, -corridorEnd + 1, corridorEnd - 1);
 
-          // Ограничиваем игрока пределами блока, но не запираем на спавне
-          camera.position.x = THREE.MathUtils.clamp(camera.position.x, -7.5, 7.5);
-          camera.position.z = THREE.MathUtils.clamp(camera.position.z, -corridorEnd + 1, corridorEnd - 1);
+          if (isBlocked(nextX, oldZ)) camera.position.x = oldX;
+          else camera.position.x = nextX;
+
+          if (isBlocked(camera.position.x, nextZ)) camera.position.z = oldZ;
+          else camera.position.z = nextZ;
+
           camera.position.y = 1.65;
         }
 
