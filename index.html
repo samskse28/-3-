@@ -60,7 +60,9 @@
       controls.addEventListener('lock', () => panel.style.display = 'none');
       controls.addEventListener('unlock', () => panel.style.display = 'block');
 
-      scene.add(new THREE.HemisphereLight(0xc4d0d6, 0x38332d, 2.0));
+      const ambientLight = new THREE.HemisphereLight(0xc4d0d6, 0x38332d, 2.0);
+      scene.add(ambientLight);
+
       const sunlight = new THREE.DirectionalLight(0xffe6c2, 1.5);
       sunlight.position.set(-5, 10, 4);
       scene.add(sunlight);
@@ -68,15 +70,24 @@
       const wall = new THREE.MeshStandardMaterial({ color: 0x777a76, roughness: 0.95 });
       const floor = new THREE.MeshStandardMaterial({ color: 0x454947, roughness: 1 });
       const ceilingMaterial = new THREE.MeshStandardMaterial({
-      color: 0x929890,
-      emissive: 0x252a25,
-      roughness: 1,
-      side: THREE.DoubleSidе
+        color: 0x929890,
+        emissive: 0x252a25,
+        roughness: 1,
+        side: THREE.DoubleSide
       });
       const metal = new THREE.MeshStandardMaterial({ color: 0x353c40, metalness: 0.4, roughness: 0.6 });
       const mattress = new THREE.MeshStandardMaterial({ color: 0x66716c, roughness: 0.9 });
       const windowMaterial = new THREE.MeshStandardMaterial({ color: 0x52636a, emissive: 0x101a1e });
-      const lampMaterial = new THREE.MeshStandardMaterial({ color: 0xffdf9a, emissive: 0x6a4310 });
+
+      const lampMaterial = new THREE.MeshStandardMaterial({
+        color: 0xffdf9a,
+        emissive: 0x6a4310
+      });
+      const redLampMaterial = new THREE.MeshStandardMaterial({
+        color: 0xff2222,
+        emissive: 0xaa0000
+      });
+      const ceilingLamps = [];
 
       const solidWalls = [];
       const doors = [];
@@ -149,7 +160,7 @@
         return door;
       }
 
-      // Коридор: пол, потолок и торцевые стены
+      // Коридор, светлый потолок и торцевые стены
       box(0, -0.15, 0, 9, 0.3, corridorLength, floor);
       box(0, 4.1, 0, 9, 0.3, corridorLength, ceilingMaterial);
       box(0, 2, -corridorEnd, 9, 4, 0.3, wall);
@@ -157,7 +168,7 @@
       addSolidWall(0, -corridorEnd, 9, 0.3);
       addSolidWall(0, corridorEnd, 9, 0.3);
 
-      // Камеры и проходы по обе стороны коридора
+      // Камеры и дверные проёмы
       for (const side of [-1, 1]) {
         for (const z of roomPositions) {
           const z1 = z - 3.25;
@@ -195,10 +206,19 @@
         }
       }
 
-      // Лампы на потолке
+      // Потолочные плафоны: металлическая основа и светящаяся панель
       for (const z of roomPositions) {
-        box(0, 3.88, z, 1.2, 0.08, 0.35, lampMaterial);
+        box(0, 3.94, z, 1.35, 0.16, 0.5, metal);
+        const diffuser = box(0, 3.83, z, 1.1, 0.06, 0.34, lampMaterial);
+        ceilingLamps.push(diffuser);
       }
+
+      // Переключение обычного и красного света на F
+      const alarmLight = new THREE.PointLight(0xff0000, 0, 45);
+      alarmLight.position.set(0, 3.4, 0);
+      scene.add(alarmLight);
+
+      let lightsOn = true;
 
       function updateDoorCollisions() {
         solidWalls.length = 0;
@@ -237,6 +257,17 @@
       window.addEventListener('keydown', event => {
         keys[event.code] = true;
 
+        if (event.code === 'KeyF' && !event.repeat) {
+          lightsOn = !lightsOn;
+          ambientLight.intensity = lightsOn ? 2.0 : 0.25;
+          sunlight.intensity = lightsOn ? 1.5 : 0;
+          alarmLight.intensity = lightsOn ? 0 : 2.5;
+
+          for (const lamp of ceilingLamps) {
+            lamp.material = lightsOn ? lampMaterial : redLampMaterial;
+          }
+        }
+
         if (event.code === 'KeyE' && controls.isLocked && !event.repeat) {
           let nearestDoor = null;
           let nearestDistance = 2.5;
@@ -270,7 +301,6 @@
         requestAnimationFrame(animate);
         const delta = Math.min(clock.getDelta(), 0.05);
 
-        // Движение игрока и столкновения
         if (controls.isLocked) {
           const oldX = camera.position.x;
           const oldZ = camera.position.z;
@@ -293,10 +323,11 @@
           camera.position.y = 1.65;
         }
 
-        // Плавно сдвигаем двери к целевой позиции
         let doorsMoved = false;
+
         for (const door of doors) {
           const difference = door.targetZ - door.currentZ;
+
           if (Math.abs(difference) > 0.005) {
             door.currentZ += difference * Math.min(1, delta * 4);
             door.group.position.z = door.currentZ;
@@ -308,6 +339,7 @@
         }
 
         if (doorsMoved) updateDoorCollisions();
+
         renderer.render(scene, camera);
       }
 
