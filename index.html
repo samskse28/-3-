@@ -248,10 +248,10 @@
             }
           }
 
-          if (nearestDoor) {
-            nearestDoor.open = !nearestDoor.open;
-            nearestDoor.group.position.z = nearestDoor.z + (nearestDoor.open ? nearestDoor.side * 3.4 : 0);
-            updateDoorCollisions();
+          nearestDoor.open = !nearestDoor.open;
+          nearestDoor.targetZ = nearestDoor.open ? nearestDoor.openZ : nearestDoor.closedZ;
+          updateDoorCollisions();
+
           }
         }
       });
@@ -287,7 +287,12 @@
 
           camera.position.y = 1.65;
         }
-
+       for (const door of doors) {
+       const difference = door.targetZ - door.currentZ;
+       door.currentZ += difference * Math.min(1, delta * 4);
+       door.group.position.z = door.currentZ;
+      }
+ 
         renderer.render(scene, camera);
       }
 
