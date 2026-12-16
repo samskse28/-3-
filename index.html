@@ -126,7 +126,18 @@
         group.position.set(side * 4.5, 0, z);
         scene.add(group);
 
-        const door = { group, side, z, open: false, barPositions };
+        const door = {
+         group,
+         side,
+         z,
+         open: false,
+         barPositions,
+         closedZ: z,
+         openZ: z + side * 3.4,
+         currentZ: z,
+          targetZ: z
+         };
+
         doors.push(door);
         return door;
       }
