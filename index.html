@@ -76,7 +76,7 @@
     <p>10 камер и длинный коридор</p>
     <button id="start">Войти</button>
   </div>
-  <div id="help">WASD — ходить · мышь — смотреть · E — дверь / щиток · F — выбранный тумблер · Esc — освободить курсор</div>
+  <div id="help">WASD — ходить · мышь — смотреть · E — дверь / щиток · F — тумблер или аварийный свет · Esc — освободить курсор</div>
   <div id="crosshair">+</div>
   <div id="error"></div>
   <script type="module">
@@ -155,12 +155,12 @@
       const corridorLamps = [];
       const beaconLamps = [];
 
-      // Компактный настенный щиток.
+      // Щиток расположен на стене рядом с местом появления игрока.
       const breakerX = -4.08;
       const breakerZ = 5;
-      const breakerWidth = 0.78;
-      const breakerHeight = 0.9;
-      const breakerDepth = 0.12;
+      const breakerWidth = 0.9;
+      const breakerHeight = 1.05;
+      const breakerDepth = 0.42;
       const breakerHingeSide = 1;
       const breakerSwitches = [];
       const breakerSwitchMaterials = [];
@@ -173,7 +173,7 @@
       breakerDoorPivot.position.set(
         breakerX + breakerHingeSide * breakerWidth / 2,
         1.65,
-        breakerZ - breakerDepth / 2 - 0.018
+        breakerZ - breakerDepth / 2 - 0.025
       );
       scene.add(breakerDoorPivot);
 
@@ -247,83 +247,75 @@
       box(0, 2, -corridorEnd, 9, 4, 0.3, wall);
       box(0, 2, corridorEnd, 9, 4, 0.3, wall);
 
-      // Корпус щитка.
-      addSolidWall(breakerX, breakerZ, 0.22, 0.72);
+      // Глубокий корпус щитка, крышка и внутренний задник.
+      addSolidWall(breakerX, breakerZ, 0.5, 0.95);
       box(breakerX, 1.65, breakerZ, breakerDepth, breakerHeight, breakerWidth, metal);
 
-      // Дверца щитка на боковой петле.
+      const innerPanelMaterial = new THREE.MeshStandardMaterial({
+        color: 0x252c2a,
+        metalness: 0.25,
+        roughness: 0.8
+      });
+      box(
+        breakerX + 0.205,
+        1.65,
+        breakerZ,
+        0.025,
+        breakerHeight - 0.13,
+        breakerWidth - 0.14,
+        innerPanelMaterial
+      );
+
       const breakerDoorMaterial = new THREE.MeshStandardMaterial({
-        color: 0x89918d,
-        metalness: 0.32,
-        roughness: 0.68
+        color: 0x9ca39e,
+        metalness: 0.42,
+        roughness: 0.52
       });
       const breakerDoor = new THREE.Mesh(
-        new THREE.BoxGeometry(0.045, breakerHeight - 0.055, breakerWidth - 0.055),
+        new THREE.BoxGeometry(0.09, breakerHeight - 0.06, breakerWidth - 0.06),
         breakerDoorMaterial
       );
       breakerDoor.position.set(
-        -breakerHingeSide * (breakerWidth - 0.055) / 2,
+        -breakerHingeSide * (breakerWidth - 0.06) / 2,
         0,
         0
       );
       breakerDoorPivot.add(breakerDoor);
 
-      const warningPlate = new THREE.Mesh(
-        new THREE.BoxGeometry(0.012, 0.22, 0.2),
-        new THREE.MeshStandardMaterial({
-          color: 0xe7dca7,
-          emissive: 0x25200c,
-          roughness: 0.8
-        })
-      );
-      warningPlate.position.set(-0.027, 0.06, 0);
-      breakerDoorPivot.add(warningPlate);
+      // Кромка и ручка на передней стороне дверцы.
+      const doorRimMaterial = new THREE.MeshStandardMaterial({
+        color: 0x626b67,
+        metalness: 0.55,
+        roughness: 0.45
+      });
 
-      const lightningBolt = new THREE.Mesh(
-        new THREE.BoxGeometry(0.018, 0.14, 0.035),
+      for (const y of [-0.46, 0.46]) {
+        const rim = new THREE.Mesh(
+          new THREE.BoxGeometry(0.1, 0.035, breakerWidth - 0.04),
+          doorRimMaterial
+        );
+        rim.position.set(0, y, 0);
+        breakerDoorPivot.add(rim);
+      }
+
+      const handle = new THREE.Mesh(
+        new THREE.BoxGeometry(0.035, 0.18, 0.12),
         new THREE.MeshStandardMaterial({
-          color: 0x252522,
-          emissive: 0x111111
+          color: 0x252b29,
+          metalness: 0.55,
+          roughness: 0.4
         })
       );
-      lightningBolt.position.set(-0.015, 0.06, 0);
-      breakerDoorPivot.add(lightningBolt);
+      handle.position.set(-breakerHingeSide * (breakerWidth - 0.16), 0, 0.055);
+      breakerDoorPivot.add(handle);
 
       const breakerIndicator = new THREE.MeshStandardMaterial({
         color: 0x333333,
         emissive: 0x000000
       });
-      box(breakerX + 0.09, 1.94, breakerZ - 0.24, 0.025, 0.08, 0.08, breakerIndicator);
+      box(breakerX + 0.22, 1.98, breakerZ - 0.3, 0.025, 0.08, 0.08, breakerIndicator);
 
-      // Текстуры подписей для рядов панели.
-      const labelCanvas = document.createElement('canvas');
-      labelCanvas.width = 256;
-      labelCanvas.height = 256;
-      const labelContext = labelCanvas.getContext('2d');
-
-      function makePanelLabel(text) {
-        labelContext.clearRect(0, 0, 256, 256);
-        labelContext.fillStyle = '#d7dfd9';
-        labelContext.font = 'bold 118px Arial';
-        labelContext.textAlign = 'center';
-        labelContext.textBaseline = 'middle';
-        labelContext.fillText(text, 128, 128);
-
-        const texture = new THREE.CanvasTexture(labelCanvas);
-        texture.colorSpace = THREE.SRGBColorSpace;
-
-        return new THREE.Mesh(
-          new THREE.PlaneGeometry(0.18, 0.09),
-          new THREE.MeshBasicMaterial({
-            map: texture,
-            transparent: true,
-            side: THREE.DoubleSide,
-            depthWrite: false
-          })
-        );
-      }
-
-      // Камеры и проёмы.
+      // Камеры и дверные проёмы.
       for (const side of [-1, 1]) {
         for (const z of roomPositions) {
           box(side * 4.35, 2, z - 3.25, 0.3, 4, 3.5, wall);
@@ -341,6 +333,7 @@
           }
 
           createDoor(side, z);
+
           box(side * 4.04, 1.45, z - 2.45, 0.06, 0.12, 0.08, metal);
           box(side * 4.5, 3.55, z, 0.42, 0.16, 0.42, metal);
 
@@ -367,7 +360,7 @@
         }
       }
 
-      // Пять коридорных плафонов.
+      // Коридорные плафоны с отдельными обычными и аварийными источниками света.
       for (let i = 0; i < roomPositions.length; i++) {
         const z = roomPositions[i];
 
@@ -394,42 +387,39 @@
         });
       }
 
-      // Объёмные рычажки и короткие подписи П1–П5.
-      for (let i = 0; i < corridorLamps.length; i++) {
-        const rowZ = breakerZ - 0.25 + i * 0.125;
+      // Скрываем внутренние переключатели за закрытой дверцей.
+      const breakerInterior = new THREE.Group();
+      scene.add(breakerInterior);
 
-        const label = makePanelLabel('П' + (i + 1));
-        label.position.set(breakerX + 0.145, 1.65, rowZ);
-        label.rotation.y = Math.PI / 2;
-        scene.add(label);
+      const breakerSwitchMaterial = new THREE.MeshStandardMaterial({
+        color: 0x63bd70,
+        emissive: 0x17351c,
+        metalness: 0.42,
+        roughness: 0.35
+      });
+
+      for (let i = 0; i < corridorLamps.length; i++) {
+        const rowZ = breakerZ - 0.3 + i * 0.15;
 
         const base = new THREE.Mesh(
-          new THREE.BoxGeometry(0.035, 0.105, 0.09),
+          new THREE.BoxGeometry(0.045, 0.12, 0.105),
           new THREE.MeshStandardMaterial({
-            color: 0x171c1a,
+            color: 0x141918,
             metalness: 0.55,
-            roughness: 0.45
+            roughness: 0.5
           })
         );
-        base.position.set(breakerX + 0.12, 1.65, rowZ);
-        scene.add(base);
-
-        const leverMaterial = new THREE.MeshStandardMaterial({
-          color: 0x62bd70,
-          emissive: 0x18351d,
-          metalness: 0.35,
-          roughness: 0.32
-        });
-        breakerSwitchMaterials.push(leverMaterial);
+        base.position.set(breakerX + 0.19, 1.65, rowZ);
+        breakerInterior.add(base);
 
         const pivot = new THREE.Group();
-        pivot.position.set(breakerX + 0.15, 1.65, rowZ);
+        pivot.position.set(breakerX + 0.22, 1.65, rowZ);
         pivot.userData.lampIndex = i;
-        scene.add(pivot);
+        breakerInterior.add(pivot);
 
         const shaft = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.025, 0.035, 0.16, 10),
-          leverMaterial
+          new THREE.CylinderGeometry(0.026, 0.035, 0.15, 12),
+          breakerSwitchMaterial
         );
         shaft.position.set(0.045, 0.035, 0);
         shaft.rotation.z = -0.5;
@@ -437,28 +427,71 @@
         pivot.add(shaft);
 
         const grip = new THREE.Mesh(
-          new THREE.SphereGeometry(0.055, 12, 10),
-          leverMaterial
+          new THREE.SphereGeometry(0.048, 12, 10),
+          breakerSwitchMaterial
         );
-        grip.position.set(0.09, 0.09, 0);
+        grip.position.set(0.09, 0.085, 0);
         grip.userData.lampIndex = i;
         pivot.add(grip);
 
         breakerSwitches.push(pivot);
+        breakerSwitchMaterials.push(breakerSwitchMaterial);
       }
 
-      const emergencyLabel = makePanelLabel('АВАРИЯ');
-      emergencyLabel.scale.set(0.75, 0.42, 1);
-      emergencyLabel.position.set(breakerX + 0.145, 1.65, breakerZ + 0.29);
-      emergencyLabel.rotation.y = Math.PI / 2;
-      scene.add(emergencyLabel);
+      // Отдельный внутренний тумблер аварийного режима, без текстовой надписи.
+      const emergencySwitchBase = new THREE.Mesh(
+        new THREE.BoxGeometry(0.045, 0.12, 0.12),
+        new THREE.MeshStandardMaterial({
+          color: 0x141918,
+          metalness: 0.55,
+          roughness: 0.5
+        })
+      );
+      emergencySwitchBase.position.set(breakerX + 0.19, 1.65, breakerZ + 0.34);
+      breakerInterior.add(emergencySwitchBase);
+
+      const emergencySwitchPivot = new THREE.Group();
+      emergencySwitchPivot.position.set(breakerX + 0.22, 1.65, breakerZ + 0.34);
+      breakerInterior.add(emergencySwitchPivot);
+
+      const emergencySwitchMaterial = new THREE.MeshStandardMaterial({
+        color: 0x9b3737,
+        emissive: 0x321010,
+        metalness: 0.42,
+        roughness: 0.35
+      });
+
+      const emergencyLever = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.028, 0.038, 0.16, 12),
+        emergencySwitchMaterial
+      );
+      emergencyLever.position.set(0.045, 0.035, 0);
+      emergencyLever.rotation.z = -0.5;
+      emergencyLever.userData.emergencySwitch = true;
+      emergencySwitchPivot.add(emergencyLever);
+
+      const emergencyGrip = new THREE.Mesh(
+        new THREE.SphereGeometry(0.05, 12, 10),
+        emergencySwitchMaterial
+      );
+      emergencyGrip.position.set(0.09, 0.085, 0);
+      emergencyGrip.userData.emergencySwitch = true;
+      emergencySwitchPivot.add(emergencyGrip);
+
+      // Щиток держит дверцу открытой, пока створка камер не выбрана явно отдельно.
+      function isNearBreaker() {
+        return Math.hypot(
+          camera.position.x - breakerX,
+          camera.position.z - breakerZ
+        ) < 2;
+      }
 
       function rebuildCollisions() {
         solidWalls.length = 0;
 
         addSolidWall(0, -corridorEnd, 9, 0.3);
         addSolidWall(0, corridorEnd, 9, 0.3);
-        addSolidWall(breakerX, breakerZ, 0.22, 0.72);
+        addSolidWall(breakerX, breakerZ, 0.5, 0.95);
 
         for (const side of [-1, 1]) {
           for (const z of roomPositions) {
@@ -507,13 +540,10 @@
       }
 
       function updateSwitchAppearance(index) {
-        const pivot = breakerSwitches[index];
-        const material = breakerSwitchMaterials[index];
         const isOn = corridorLamps[index].normalOn;
-
-        pivot.rotation.z = isOn ? 0.25 : -0.55;
-        material.color.setHex(isOn ? 0x62bd70 : 0x9a4545);
-        material.emissive.setHex(isOn ? 0x18351d : 0x3a1010);
+        breakerSwitches[index].rotation.z = isOn ? 0.25 : -0.55;
+        breakerSwitchMaterials[index].color.setHex(isOn ? 0x63bd70 : 0x9a4545);
+        breakerSwitchMaterials[index].emissive.setHex(isOn ? 0x17351c : 0x321010);
       }
 
       function toggleEmergencyMode() {
@@ -531,34 +561,40 @@
           beacon.light.intensity = emergencyMode ? 0.85 : 0.28;
         }
 
+        emergencySwitchPivot.rotation.z = emergencyMode ? 0.25 : -0.55;
+        emergencySwitchMaterial.color.setHex(emergencyMode ? 0xc13b3b : 0x9b3737);
+        emergencySwitchMaterial.emissive.setHex(emergencyMode ? 0x711414 : 0x321010);
         breakerIndicator.emissive.setHex(emergencyMode ? 0xff0000 : 0x000000);
       }
 
-      function toggleSelectedLamp() {
-        if (!breakerOpen) return;
+      function setBreakerInteriorVisible(visible) {
+        breakerInterior.visible = visible;
+      }
 
-        const distance = Math.hypot(
-          camera.position.x - breakerX,
-          camera.position.z - breakerZ
-        );
-        if (distance >= 2.2) return;
+      function toggleSelectedSwitch() {
+        if (!breakerOpen || !isNearBreaker()) return;
 
         const direction = new THREE.Vector3();
         camera.getWorldDirection(direction);
 
-        const raycaster = new THREE.Raycaster(camera.position, direction, 0, 3.5);
-        const hits = raycaster.intersectObjects(breakerSwitches, true);
+        const raycaster = new THREE.Raycaster(camera.position, direction, 0, 3);
+        const hits = raycaster.intersectObjects(breakerInterior.children, true);
 
-        if (hits.length > 0) {
-          const index = hits[0].object.userData.lampIndex;
-          if (Number.isInteger(index)) {
-            corridorLamps[index].normalOn = !corridorLamps[index].normalOn;
-            updateLampVisuals(corridorLamps[index]);
-            updateSwitchAppearance(index);
-          }
-        } else {
+        if (hits.length === 0) return;
+
+        const hitObject = hits[0].object;
+
+        if (hitObject.userData.emergencySwitch) {
           toggleEmergencyMode();
+          return;
         }
+
+        const index = hitObject.userData.lampIndex;
+        if (!Number.isInteger(index)) return;
+
+        corridorLamps[index].normalOn = !corridorLamps[index].normalOn;
+        updateLampVisuals(corridorLamps[index]);
+        updateSwitchAppearance(index);
       }
 
       const keys = {};
@@ -567,40 +603,37 @@
         keys[event.code] = true;
 
         if (event.code === 'KeyE' && controls.isLocked && !event.repeat) {
-          const nearBreaker = Math.hypot(
-            camera.position.x - breakerX,
-            camera.position.z - breakerZ
-          ) < 2;
-
-          if (nearBreaker) {
+          if (isNearBreaker()) {
             breakerOpen = !breakerOpen;
             breakerDoorTarget = breakerOpen ? breakerOpenAngle : 0;
-          } else {
-            let nearestDoor = null;
-            let nearestDistance = 2.5;
+            setBreakerInteriorVisible(breakerOpen);
+            return;
+          }
 
-            for (const door of doors) {
-              const distance = Math.hypot(
-                camera.position.x - door.side * 4.5,
-                camera.position.z - door.z
-              );
+          let nearestDoor = null;
+          let nearestDistance = 2.5;
 
-              if (distance < nearestDistance) {
-                nearestDoor = door;
-                nearestDistance = distance;
-              }
+          for (const door of doors) {
+            const distance = Math.hypot(
+              camera.position.x - door.side * 4.5,
+              camera.position.z - door.z
+            );
+
+            if (distance < nearestDistance) {
+              nearestDoor = door;
+              nearestDistance = distance;
             }
+          }
 
-            if (nearestDoor) {
-              nearestDoor.open = !nearestDoor.open;
-              nearestDoor.targetZ = nearestDoor.open ? nearestDoor.openZ : nearestDoor.closedZ;
-              rebuildCollisions();
-            }
+          if (nearestDoor) {
+            nearestDoor.open = !nearestDoor.open;
+            nearestDoor.targetZ = nearestDoor.open ? nearestDoor.openZ : nearestDoor.closedZ;
+            rebuildCollisions();
           }
         }
 
         if (event.code === 'KeyF' && controls.isLocked && !event.repeat && breakerOpen) {
-          toggleSelectedLamp();
+          toggleSelectedSwitch();
         }
       });
 
@@ -638,7 +671,7 @@
 
         const hingeDifference = breakerDoorTarget - breakerDoorPivot.rotation.y;
         if (Math.abs(hingeDifference) > 0.005) {
-          breakerDoorPivot.rotation.y += hingeDifference * Math.min(1, delta * 5);
+          breakerDoorPivot.rotation.y += hingeDifference * Math.min(1, delta * 4);
         } else {
           breakerDoorPivot.rotation.y = breakerDoorTarget;
         }
