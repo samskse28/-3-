@@ -88,9 +88,9 @@
     try {
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x15191d);
-      scene.fog = new THREE.Fog(0x15191d, 25, 70);
+      scene.fog = new THREE.Fog(0x15191d, 25, 100);
 
-      const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 140);
+      const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 180);
       camera.position.set(0, 1.65, 16);
 
       const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -162,6 +162,16 @@
       const playerRadius = 0.35;
       const corridorLamps = [];
       const beaconLamps = [];
+
+      // Новый коридор расположен за дальним торцом старого.
+      const branchLength = 24;
+      const branchStartZ = corridorEnd + 0.15;
+      const branchEndZ = branchStartZ + branchLength;
+      const branchHalfWidth = 4.5;
+      const guardRoomMinX = 5.2;
+      const guardRoomMaxX = 12.2;
+      const guardRoomMinZ = branchStartZ + 6;
+      const guardRoomMaxZ = branchStartZ + 16;
 
       // Тонкий настенный щиток.
       const breakerX = -4.08;
@@ -248,11 +258,84 @@
         return door;
       }
 
-      // Коридор, потолок и торцевые стены.
+      // Основной коридор и его стены. В дальнем торце оставлен проход шириной 3 м.
       box(0, -0.15, 0, 9, 0.3, corridorLength, floor);
       box(0, 4.1, 0, 9, 0.3, corridorLength, ceilingMaterial);
       box(0, 2, -corridorEnd, 9, 4, 0.3, wall);
-      box(0, 2, corridorEnd, 9, 4, 0.3, wall);
+      box(-3, 2, corridorEnd, 3, 4, 0.3, wall);
+      box(3, 2, corridorEnd, 3, 4, 0.3, wall);
+      box(0, 3.5, corridorEnd, 3, 1, 0.3, wall);
+
+      // Новый коридор прямо за торцевым проходом.
+      box(0, -0.15, branchStartZ + branchLength / 2, 9, 0.3, branchLength, floor);
+      box(0, 4.1, branchStartZ + branchLength / 2, 9, 0.3, corridorLength * 0.1, ceilingMaterial);
+      box(-4.5, 2, branchStartZ + branchLength / 2, 0.3, 4, branchLength, wall);
+      box(4.5, 2, branchStartZ + branchLength / 2, 0.3, 4, branchLength, wall);
+      box(0, 2, branchEndZ, 9, 4, 0.3, wall);
+
+      // Комната охраны справа от нового коридора, с широким открытым входом.
+      const roomCenterX = (guardRoomMinX + guardRoomMaxX) / 2;
+      const roomCenterZ = (guardRoomMinZ + guardRoomMaxZ) / 2;
+      const roomWidth = guardRoomMaxX - guardRoomMinX;
+      const roomLength = guardRoomMaxZ - guardRoomMinZ;
+
+      box(roomCenterX, -0.15, roomCenterZ, roomWidth, 0.3, roomLength, floor);
+      box(roomCenterX, 4.1, roomCenterZ, roomWidth, 0.3, roomLength, ceilingMaterial);
+      box(guardRoomMaxX, 2, roomCenterZ, 0.3, 4, roomLength, wall);
+      box(roomCenterX, 2, guardRoomMaxZ, roomWidth, 4, 0.3, wall);
+      box(guardRoomMinX, 2, roomCenterZ, 0.3, 4, roomLength, wall);
+
+      // Перегородка между комнатой и коридором с открытым проходом шириной 2.4.
+      const roomEntranceX = guardRoomMinX;
+      const roomEntranceCenterZ = guardRoomMinZ + 1.2;
+      const roomEntranceWidth = 2.4;
+      box(
+        roomEntranceX,
+        2,
+        roomEntranceCenterZ - (roomLength - roomEntranceWidth) / 2,
+        0.3,
+        4,
+        roomLength - roomEntranceWidth,
+        wall
+      );
+
+      // Стол и мониторы в комнате охраны.
+      const deskMaterial = new THREE.MeshStandardMaterial({
+        color: 0x3a403e,
+        metalness: 0.25,
+        roughness: 0.65
+      });
+      const monitorMaterial = new THREE.MeshStandardMaterial({
+        color: 0x101817,
+        emissive: 0x18312d,
+        emissiveIntensity: 0.8,
+        roughness: 0.55
+      });
+      box(roomCenterX + 1.6, 0.82, roomCenterZ + 1.7, 2.8, 0.16, 1.1, deskMaterial);
+      box(roomCenterX + 1.6, 0.42, roomCenterZ + 1.7, 0.14, 0.7, 0.14, metal);
+      box(roomCenterX + 3.06, 0.42, roomCenterZ + 1.7, 0.14, 0.7, 0.14, metal);
+
+      for (let i = 0; i < 3; i++) {
+        const monitor = box(
+          roomCenterX + 0.65 + i * 0.9,
+          1.42,
+          roomCenterZ + 1.48,
+          0.72,
+          0.48,
+          0.08,
+          monitorMaterial
+        );
+        monitor.rotation.x = -0.08;
+        box(
+          roomCenterX + 0.65 + i * 0.9,
+          1.12,
+          roomCenterZ + 1.62,
+          0.08,
+          0.28,
+          0.08,
+          metal
+        );
+      }
 
       // Тонкая коробка щитка.
       const breakerCaseMaterial = new THREE.MeshStandardMaterial({
@@ -308,7 +391,7 @@
       breakerIndicator.position.set(breakerFrontX + 0.04, 2.0, breakerZ - 0.29);
       breakerInterior.add(breakerIndicator);
 
-      // Дверца закреплена на правой стороне корпуса.
+      // Дверца щитка.
       const hinge = new THREE.Mesh(
         new THREE.CylinderGeometry(0.025, 0.025, breakerHeight - 0.08, 12),
         new THREE.MeshStandardMaterial({
@@ -371,7 +454,7 @@
       warningBolt.position.set(-breakerWidth / 2 - 0.07, 0.2, 0);
       breakerDoorPivot.add(warningBolt);
 
-      // Камеры и дверные проёмы.
+      // Старые камеры и двери.
       for (const side of [-1, 1]) {
         for (const z of roomPositions) {
           box(side * 4.35, 2, z - 3.25, 0.3, 4, 3.5, wall);
@@ -415,7 +498,7 @@
         }
       }
 
-      // Пять коридорных плафонов и источников света.
+      // Плафоны старого коридора.
       for (let i = 0; i < roomPositions.length; i++) {
         const z = roomPositions[i];
 
@@ -442,7 +525,21 @@
         });
       }
 
-      // Кнопки создаются после плафонов, чтобы каждая управляла своим светом.
+      // Три плафона нового коридора.
+      const branchLamps = [];
+      for (let i = 0; i < 3; i++) {
+        const z = branchStartZ + 4 + i * 7;
+
+        box(0, 3.94, z, 1.35, 0.16, 0.5, metal);
+        box(0, 3.83, z, 1.1, 0.06, 0.34, lampMaterial);
+
+        const light = new THREE.PointLight(0xffd99a, 0.95, 13, 1.6);
+        light.position.set(0, 3.55, z);
+        scene.add(light);
+        branchLamps.push(light);
+      }
+
+      // Кнопки щитка — создаются после старых плафонов.
       for (let i = 0; i < corridorLamps.length; i++) {
         const z = breakerZ - 0.25 + i * 0.125;
 
@@ -516,7 +613,6 @@
       emergencyRing.rotation.y = Math.PI / 2;
       breakerInterior.add(emergencyRing);
 
-      // Создаёт условную модель охранника из геометрических фигур.
       function createGuard(x, startZ, endZ, speed, phase) {
         const guard = new THREE.Group();
         guard.position.set(x, 0, startZ);
@@ -536,7 +632,6 @@
           return mesh;
         }
 
-        // Ноги с отдельными поворотными группами для шага.
         const leftLeg = new THREE.Group();
         leftLeg.position.set(-0.13, 0.98, 0);
         guard.add(leftLeg);
@@ -549,13 +644,11 @@
         part(rightLeg, new THREE.BoxGeometry(0.19, 0.62, 0.21), uniform, 0, -0.31, 0);
         part(rightLeg, new THREE.BoxGeometry(0.21, 0.12, 0.3), boots, 0, -0.62, -0.035);
 
-        // Торс, плечи, пояс.
         part(guard, new THREE.BoxGeometry(0.58, 0.68, 0.32), uniform, 0, 1.34, 0);
         part(guard, new THREE.BoxGeometry(0.62, 0.12, 0.34), uniformLight, 0, 1.65, 0);
         part(guard, new THREE.BoxGeometry(0.56, 0.1, 0.34), boots, 0, 0.99, 0);
         part(guard, new THREE.BoxGeometry(0.08, 0.12, 0.025), badge, 0.17, 1.43, -0.17);
 
-        // Руки двигаются в противофазе ногам.
         const leftArm = new THREE.Group();
         leftArm.position.set(-0.34, 1.58, 0);
         guard.add(leftArm);
@@ -568,14 +661,12 @@
         part(rightArm, new THREE.BoxGeometry(0.16, 0.52, 0.18), uniform, 0, -0.25, 0);
         part(rightArm, new THREE.SphereGeometry(0.075, 12, 10), skin, 0, -0.54, -0.015);
 
-        // Голова и фуражка.
         part(guard, new THREE.CylinderGeometry(0.07, 0.07, 0.13, 12), skin, 0, 1.76, 0);
         part(guard, new THREE.SphereGeometry(0.17, 16, 14), skin, 0, 1.96, 0);
         part(guard, new THREE.CylinderGeometry(0.19, 0.18, 0.1, 16), uniform, 0, 2.12, 0);
         part(guard, new THREE.BoxGeometry(0.32, 0.035, 0.2), uniform, 0, 2.11, -0.06);
         part(guard, new THREE.BoxGeometry(0.065, 0.065, 0.025), badge, 0, 2.13, -0.17);
 
-        // Простые детали лица смотрят в сторону локальной оси -Z.
         part(guard, new THREE.BoxGeometry(0.07, 0.02, 0.014), dark, -0.06, 1.98, -0.16);
         part(guard, new THREE.BoxGeometry(0.07, 0.02, 0.014), dark, 0.06, 1.98, -0.16);
         part(guard, new THREE.BoxGeometry(0.09, 0.018, 0.015), dark, 0, 1.92, -0.17);
@@ -589,13 +680,11 @@
           startZ,
           endZ,
           speed,
-          phase,
-          direction: 1,
+          direction: startZ < endZ ? 1 : -1,
           walkTime: phase
         };
       }
 
-      // Два охранника патрулируют по оси коридора внутри безопасных границ.
       guards.push(createGuard(-1.35, -16, 16, 1.15, 0));
       guards.push(createGuard(1.35, 16, -16, 0.95, Math.PI));
 
@@ -609,9 +698,36 @@
       function rebuildCollisions() {
         solidWalls.length = 0;
 
+        // Торцевые стены основного коридора с центральным проходом.
         addSolidWall(0, -corridorEnd, 9, 0.3);
-        addSolidWall(0, corridorEnd, 9, 0.3);
+        addSolidWall(-3, corridorEnd, 3, 0.3);
+        addSolidWall(3, corridorEnd, 3, 0.3);
         addSolidWall(breakerX, breakerZ, 0.32, 0.96);
+
+        // Стены нового коридора, проём между коридорами остаётся открытым.
+        addSolidWall(-4.5, branchStartZ + branchLength / 2, 0.3, branchLength);
+        addSolidWall(4.5, branchStartZ + branchLength / 2, 0.3, branchLength);
+        addSolidWall(0, branchEndZ, 9, 0.3);
+
+        // Комната охраны: стены и простенки вокруг входа.
+        addSolidWall(guardRoomMaxX, roomCenterZ, 0.3, roomLength);
+        addSolidWall(roomCenterX, guardRoomMaxZ, roomWidth, 0.3);
+        addSolidWall(guardRoomMinX, roomCenterZ, 0.3, roomLength);
+
+        const roomWallZ = guardRoomMinZ;
+        const entryOpeningHalf = roomEntranceWidth / 2;
+        addSolidWall(
+          roomEntranceX,
+          roomWallZ - (roomLength - roomEntranceWidth) / 2,
+          0.3,
+          roomLength - roomEntranceWidth
+        );
+        addSolidWall(
+          roomEntranceX,
+          roomWallZ + entryOpeningHalf + (roomLength - roomEntranceWidth) / 2,
+          0.3,
+          roomLength - roomEntranceWidth
+        );
 
         for (const side of [-1, 1]) {
           for (const z of roomPositions) {
@@ -674,6 +790,10 @@
 
         for (const lamp of corridorLamps) {
           updateLampVisuals(lamp);
+        }
+        for (const light of branchLamps) {
+          light.intensity = emergencyMode ? 0.9 : 0.95;
+          light.color.setHex(emergencyMode ? 0xff2929 : 0xffd99a);
         }
 
         for (const beacon of beaconLamps) {
@@ -761,22 +881,21 @@
 
       const clock = new THREE.Clock();
 
-      function animateGuards(delta, elapsedTime) {
+      function animateGuards(delta) {
         for (const guard of guards) {
-          const minZ = Math.min(guard.startZ, guard.endZ);
-          const maxZ = Math.max(guard.startZ, guard.endZ);
+          const low = Math.min(guard.startZ, guard.endZ);
+          const high = Math.max(guard.startZ, guard.endZ);
 
           guard.group.position.z += guard.direction * guard.speed * delta;
 
-          if (guard.group.position.z >= maxZ) {
-            guard.group.position.z = maxZ;
+          if (guard.group.position.z >= high) {
+            guard.group.position.z = high;
             guard.direction = -1;
-          } else if (guard.group.position.z <= minZ) {
-            guard.group.position.z = minZ;
+          } else if (guard.group.position.z <= low) {
+            guard.group.position.z = low;
             guard.direction = 1;
           }
 
-          // Разворачивает лицо в направлении движения вдоль коридора.
           guard.group.rotation.y = guard.direction > 0 ? Math.PI : 0;
 
           guard.walkTime += delta * 7;
@@ -785,8 +904,6 @@
           guard.rightLeg.rotation.x = -stride;
           guard.leftArm.rotation.x = -stride * 0.65;
           guard.rightArm.rotation.x = stride * 0.65;
-
-          // Небольшое движение корпуса делает походку заметнее.
           guard.group.position.y = Math.abs(Math.sin(guard.walkTime * 2)) * 0.035;
         }
       }
@@ -794,7 +911,6 @@
       function animate() {
         requestAnimationFrame(animate);
         const delta = Math.min(clock.getDelta(), 0.05);
-        const elapsedTime = clock.elapsedTime;
 
         if (controls.isLocked) {
           const oldX = camera.position.x;
@@ -807,7 +923,7 @@
           if (keys.KeyD || keys.ArrowRight) controls.moveRight(speed);
 
           const targetX = THREE.MathUtils.clamp(camera.position.x, -7.5, 7.5);
-          const targetZ = THREE.MathUtils.clamp(camera.position.z, -corridorEnd + 1, corridorEnd - 1);
+          const targetZ = THREE.MathUtils.clamp(camera.position.z, -corridorEnd + 1, branchEndZ - 1);
 
           if (isBlocked(targetX, oldZ)) camera.position.x = oldX;
           else camera.position.x = targetX;
@@ -840,7 +956,7 @@
           }
         }
 
-        animateGuards(delta, elapsedTime);
+        animateGuards(delta);
 
         if (doorsMoved) rebuildCollisions();
         renderer.render(scene, camera);
