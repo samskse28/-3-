@@ -167,7 +167,7 @@
       const breakerZ = 5;
       const breakerWidth = 0.86;
       const breakerHeight = 1.0;
-      const breakerDepth = 0.16;
+      const breakerDepth = 0.18;
       const breakerFrontX = breakerX + breakerDepth / 2;
       const breakerHingeX = breakerX + breakerWidth / 2;
       const breakerOpenAngle = -Math.PI / 2;
@@ -253,7 +253,7 @@
       box(0, 2, -corridorEnd, 9, 4, 0.3, wall);
       box(0, 2, corridorEnd, 9, 4, 0.3, wall);
 
-      // Новая тонкая коробка щитка.
+      // Тонкая коробка щитка.
       const breakerCaseMaterial = new THREE.MeshStandardMaterial({
         color: 0x4c5653,
         metalness: 0.42,
@@ -264,16 +264,9 @@
         metalness: 0.18,
         roughness: 0.78
       });
-      const breakerMetalMaterial = new THREE.MeshStandardMaterial({
-        color: 0x89938e,
-        metalness: 0.62,
-        roughness: 0.38
-      });
 
       addSolidWall(breakerX, breakerZ, 0.32, 0.96);
-
-      // Корпус с тонким задником и небольшими боковыми стенками.
-      box(breakerX, 1.65, breakerZ, breakerDepth, breakerHeight, breakerWidth, breakerCaseMaterial);
+      box(breakerX, 1.65, breakerZ, breakerDepth, breakerHeight, 0.86, breakerCaseMaterial);
       box(breakerFrontX - 0.015, 1.65, breakerZ, 0.025, 0.88, 0.74, breakerInsideMaterial);
 
       for (const zSide of [-1, 1]) {
@@ -287,10 +280,9 @@
           breakerCaseMaterial
         );
       }
-      box(breakerFrontX - 0.01, 2.13, breakerZ, 0.08, 0.05, breakerWidth, breakerCaseMaterial);
-      box(breakerFrontX - 0.01, 1.17, breakerZ, 0.08, 0.05, breakerWidth, breakerCaseMaterial);
+      box(breakerFrontX - 0.01, 2.13, breakerZ, 0.08, 0.05, 0.86, breakerCaseMaterial);
+      box(breakerFrontX - 0.01, 1.17, breakerZ, 0.08, 0.05, 0.86, breakerCaseMaterial);
 
-      // Внутренность щитка добавляется в сцену и открывается вместе с дверцей.
       scene.add(breakerInterior);
 
       const panelFace = new THREE.Mesh(
@@ -315,7 +307,7 @@
       breakerIndicator.position.set(breakerFrontX + 0.04, 2.0, breakerZ - 0.29);
       breakerInterior.add(breakerIndicator);
 
-      // Дверца закреплена на правой стороне корпуса.
+      // Петля и крышка.
       const hinge = new THREE.Mesh(
         new THREE.CylinderGeometry(0.025, 0.025, breakerHeight - 0.08, 12),
         new THREE.MeshStandardMaterial({
@@ -422,7 +414,7 @@
         }
       }
 
-      // Пять коридорных плафонов и источников света.
+      // Пять потолочных плафонов.
       for (let i = 0; i < roomPositions.length; i++) {
         const z = roomPositions[i];
 
@@ -449,7 +441,7 @@
         });
       }
 
-      // Кнопки создаются после плафонов, чтобы каждая управляла своим светом.
+      // Кнопки щитка создаются после плафонов.
       for (let i = 0; i < corridorLamps.length; i++) {
         const z = breakerZ - 0.25 + i * 0.125;
 
@@ -522,6 +514,100 @@
       emergencyRing.position.set(breakerFrontX + 0.085, 1.66, breakerZ + 0.36);
       emergencyRing.rotation.y = Math.PI / 2;
       breakerInterior.add(emergencyRing);
+
+      // Два неподвижных охранника из простых 3D-фигур.
+      function createGuard(x, z, facingYaw) {
+        const guard = new THREE.Group();
+        guard.position.set(x, 0, z);
+        guard.rotation.y = facingYaw;
+        scene.add(guard);
+
+        const uniformMaterial = new THREE.MeshStandardMaterial({
+          color: 0x17263b,
+          roughness: 0.82
+        });
+        const uniformLightMaterial = new THREE.MeshStandardMaterial({
+          color: 0x263b58,
+          roughness: 0.78
+        });
+        const skinMaterial = new THREE.MeshStandardMaterial({
+          color: 0xc58b66,
+          roughness: 0.9
+        });
+        const bootMaterial = new THREE.MeshStandardMaterial({
+          color: 0x111416,
+          metalness: 0.12,
+          roughness: 0.8
+        });
+        const badgeMaterial = new THREE.MeshStandardMaterial({
+          color: 0xc7ad69,
+          metalness: 0.65,
+          roughness: 0.35
+        });
+
+        function guardPart(geometry, material, px, py, pz, parent = guard) {
+          const part = new THREE.Mesh(geometry, material);
+          part.position.set(px, py, pz);
+          parent.add(part);
+          return part;
+        }
+
+        // Ноги и ботинки.
+        guardPart(new THREE.BoxGeometry(0.19, 0.72, 0.22), uniformMaterial, -0.13, 0.62, 0);
+        guardPart(new THREE.BoxGeometry(0.19, 0.72, 0.22), uniformMaterial, 0.13, 0.62, 0);
+        guardPart(new THREE.BoxGeometry(0.21, 0.12, 0.32), bootMaterial, -0.13, 0.12, -0.035);
+        guardPart(new THREE.BoxGeometry(0.21, 0.12, 0.32), bootMaterial, 0.13, 0.12, -0.035);
+
+        // Торс, плечи, пояс и значок.
+        guardPart(new THREE.BoxGeometry(0.58, 0.72, 0.32), uniformMaterial, 0, 1.37, 0);
+        guardPart(new THREE.BoxGeometry(0.64, 0.12, 0.34), uniformLightMaterial, 0, 1.69, 0);
+        guardPart(new THREE.BoxGeometry(0.56, 0.1, 0.34), bootMaterial, 0, 1.0, 0);
+        guardPart(new THREE.BoxGeometry(0.09, 0.12, 0.025), badgeMaterial, 0.17, 1.48, -0.175);
+
+        // Руки слегка разведены, чтобы фигура читалась издалека.
+        const leftArm = guardPart(
+          new THREE.BoxGeometry(0.17, 0.66, 0.19),
+          uniformMaterial,
+          -0.39,
+          1.34,
+          0
+        );
+        leftArm.rotation.z = -0.1;
+
+        const rightArm = guardPart(
+          new THREE.BoxGeometry(0.17, 0.66, 0.19),
+          uniformMaterial,
+          0.39,
+          1.34,
+          0
+        );
+        rightArm.rotation.z = 0.1;
+
+        guardPart(new THREE.SphereGeometry(0.09, 12, 10), skinMaterial, -0.39, 0.98, 0);
+        guardPart(new THREE.SphereGeometry(0.09, 12, 10), skinMaterial, 0.39, 0.98, 0);
+
+        // Голова и полицейская фуражка.
+        guardPart(new THREE.CylinderGeometry(0.075, 0.075, 0.16, 12), skinMaterial, 0, 1.81, 0);
+        guardPart(new THREE.SphereGeometry(0.19, 16, 14), skinMaterial, 0, 2.03, 0);
+        guardPart(new THREE.CylinderGeometry(0.2, 0.19, 0.12, 16), uniformMaterial, 0, 2.2, 0);
+        guardPart(new THREE.BoxGeometry(0.34, 0.035, 0.22), uniformMaterial, 0, 2.19, -0.06);
+        guardPart(new THREE.BoxGeometry(0.07, 0.07, 0.025), badgeMaterial, 0, 2.21, -0.19);
+
+        // Простая лицевая часть, направленная вперёд по локальной оси -Z.
+        const faceMaterial = new THREE.MeshStandardMaterial({
+          color: 0x242321,
+          roughness: 0.9
+        });
+        guardPart(new THREE.BoxGeometry(0.08, 0.025, 0.015), faceMaterial, -0.065, 2.04, -0.177);
+        guardPart(new THREE.BoxGeometry(0.08, 0.025, 0.015), faceMaterial, 0.065, 2.04, -0.177);
+        guardPart(new THREE.BoxGeometry(0.1, 0.018, 0.018), faceMaterial, 0, 1.97, -0.18);
+
+        return guard;
+      }
+
+      // Ставим охранников ближе к концам коридора, не у щитка и не у дверей.
+      createGuard(-1.7, -13, 0);
+      createGuard(1.7, 13, Math.PI);
 
       function isNearBreaker() {
         return Math.hypot(
@@ -607,7 +693,7 @@
 
         emergencyButtonMaterial.color.setHex(emergencyMode ? 0xff3636 : 0xb52a2a);
         emergencyButtonMaterial.emissive.setHex(emergencyMode ? 0xc01818 : 0x4a0909);
-        breakerIndicator.emissive.setHex(emergencyMode ? 0xff0000 : 0x000000);
+        breakerIndicatorMaterial.emissive.setHex(emergencyMode ? 0xff0000 : 0x000000);
       }
 
       function toggleSelectedButton() {
