@@ -5,63 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Тюремный блок — 3D</title>
   <style>
-    html, body {
-      margin: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #15191d;
-      font-family: system-ui, sans-serif;
-    }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #15191d; font-family: system-ui, sans-serif; }
     canvas { display: block; }
-    #panel {
-      position: fixed;
-      z-index: 2;
-      left: 50%;
-      top: 50%;
-      transform: translate(-50%, -50%);
-      color: white;
-      text-align: center;
-      background: #15191ddd;
-      border: 1px solid #57616a;
-      padding: 18px 28px;
-      border-radius: 12px;
-    }
+    #panel { position: fixed; z-index: 2; left: 50%; top: 50%; transform: translate(-50%, -50%); color: white; text-align: center; background: #15191ddd; border: 1px solid #57616a; padding: 18px 28px; border-radius: 12px; }
     #start { font: inherit; padding: 10px 20px; cursor: pointer; }
-    #help {
-      position: fixed;
-      z-index: 1;
-      left: 14px;
-      bottom: 12px;
-      color: white;
-      background: #111b;
-      padding: 8px 11px;
-      border-radius: 8px;
-      font-size: 13px;
-    }
-    #crosshair {
-      position: fixed;
-      z-index: 1;
-      left: 50%;
-      top: 50%;
-      transform: translate(-50%, -50%);
-      color: white;
-      pointer-events: none;
-    }
-    #error {
-      display: none;
-      position: fixed;
-      z-index: 3;
-      left: 10px;
-      right: 10px;
-      top: 10px;
-      padding: 12px;
-      background: #641f1f;
-      color: white;
-      white-space: pre-wrap;
-    }
+    #help { position: fixed; z-index: 1; left: 14px; bottom: 12px; color: white; background: #111b; padding: 8px 11px; border-radius: 8px; font-size: 13px; }
+    #crosshair { position: fixed; z-index: 1; left: 50%; top: 50%; transform: translate(-50%, -50%); color: white; pointer-events: none; }
+    #error { display: none; position: fixed; z-index: 3; left: 10px; right: 10px; top: 10px; padding: 12px; background: #641f1f; color: white; white-space: pre-wrap; }
   </style>
-
   <script type="importmap">
     {
       "imports": {
@@ -92,32 +43,22 @@
       scene.background = new THREE.Color(0x15191d);
       scene.fog = new THREE.Fog(0x15191d, 18, 60);
 
-      const camera = new THREE.PerspectiveCamera(
-        75,
-        window.innerWidth / window.innerHeight,
-        0.1,
-        140
-      );
+      const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 140);
       camera.position.set(0, 1.65, 16);
 
       const renderer = new THREE.WebGLRenderer({ antialias: true });
-      renderer.setSize(window.innerWidth, window.innerHeight);
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
       document.body.appendChild(renderer.domElement);
 
       const controls = new PointerLockControls(camera, document.body);
       const panel = document.querySelector('#panel');
-      const startButton = document.querySelector('#start');
 
-      startButton.addEventListener('click', () => {
+      document.querySelector('#start').addEventListener('click', () => {
         if (!controls.isLocked) controls.lock();
       });
-      controls.addEventListener('lock', () => {
-        panel.style.display = 'none';
-      });
-      controls.addEventListener('unlock', () => {
-        panel.style.display = 'block';
-      });
+      controls.addEventListener('lock', () => panel.style.display = 'none');
+      controls.addEventListener('unlock', () => panel.style.display = 'block');
 
       scene.add(new THREE.HemisphereLight(0xb9c9d8, 0x29221d, 1.8));
 
@@ -125,35 +66,30 @@
       sunlight.position.set(-5, 10, 4);
       scene.add(sunlight);
 
-      const wall = new THREE.MeshStandardMaterial({
-        color: 0x777a76,
-        roughness: 0.95
-      });
-      const floor = new THREE.MeshStandardMaterial({
-        color: 0x454947,
-        roughness: 1
-      });
-      const metal = new THREE.MeshStandardMaterial({
-        color: 0x353c40,
-        metalness: 0.45,
-        roughness: 0.55
-      });
-      const mattress = new THREE.MeshStandardMaterial({
-        color: 0x66716c,
-        roughness: 0.9
-      });
-      const windowMaterial = new THREE.MeshStandardMaterial({
-        color: 0x52636a,
-        emissive: 0x101a1e
-      });
+      const wall = new THREE.MeshStandardMaterial({ color: 0x777a76, roughness: 0.95 });
+      const floor = new THREE.MeshStandardMaterial({ color: 0x454947, roughness: 1 });
+      const ceilingMaterial = new THREE.MeshStandardMaterial({ color: 0x292b2a, roughness: 1 });
+      const metal = new THREE.MeshStandardMaterial({ color: 0x353c40, metalness: 0.45, roughness: 0.55 });
+      const mattress = new THREE.MeshStandardMaterial({ color: 0x66716c, roughness: 0.9 });
+      const windowMaterial = new THREE.MeshStandardMaterial({ color: 0x52636a, emissive: 0x101a1e });
+      const lampMaterial = new THREE.MeshStandardMaterial({ color: 0xffdf9a, emissive: 0x6a4310 });
 
-      function box(x, y, z, width, height, depth, material) {
-        const mesh = new THREE.Mesh(
-          new THREE.BoxGeometry(width, height, depth),
-          material
-        );
+      // Стены и мебель попадают в список препятствий
+      const obstacles = [];
+
+      function box(x, y, z, width, height, depth, material, blocksPlayer = true) {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
         mesh.position.set(x, y, z);
         scene.add(mesh);
+
+        if (blocksPlayer) {
+          obstacles.push({
+            minX: x - width / 2,
+            maxX: x + width / 2,
+            minZ: z - depth / 2,
+            maxZ: z + depth / 2
+          });
+        }
         return mesh;
       }
 
@@ -163,13 +99,13 @@
 
       // Пол и потолок коридора
       box(0, -0.15, 0, 9, 0.3, corridorLength, floor);
-      box(0, 4.1, 0, 9, 0.3, corridorLength, wall);
+      box(0, 4.1, 0, 9, 0.3, corridorLength, ceilingMaterial, false);
 
       // Торцевые стены
       box(0, 2, -corridorEnd, 9, 4, 0.3, wall);
       box(0, 2, corridorEnd, 9, 4, 0.3, wall);
 
-      // Длинные боковые стены с дверными проёмами напротив комнат
+      // Боковые стены коридора с проёмами для камер
       for (const side of [-1, 1]) {
         for (const z of roomPositions) {
           box(side * 4.35, 2, z - 3.25, 0.3, 4, 3.5, wall);
@@ -177,30 +113,21 @@
         }
       }
 
-      // По пять камер с каждой стороны коридора
+      // Пять камер по обе стороны коридора
       for (const side of [-1, 1]) {
         box(side * 6.1, -0.12, 0, 3.5, 0.25, corridorLength, floor);
-        box(side * 6.1, 4.1, 0, 3.5, 0.3, corridorLength, wall);
+        box(side * 6.1, 4.1, 0, 3.5, 0.3, corridorLength, ceilingMaterial, false);
         box(side * 7.85, 2, 0, 0.25, 4, corridorLength, wall);
 
         for (const z of roomPositions) {
-          // Перегородки между соседними камерами
           const dividerZ = z - 5;
           if (dividerZ > -corridorEnd + 0.5 && dividerZ < corridorEnd - 0.5) {
             box(side * 6.1, 2, dividerZ, 3.5, 4, 0.25, wall);
           }
 
-          // Решётчатая дверь, расположенная поперёк прохода
+          // Решётчатая дверь
           for (let i = 0; i < 7; i++) {
-            box(
-              side * 4.5,
-              1.65,
-              z - 1.5 + i * 0.5,
-              0.08,
-              2.8,
-              0.08,
-              metal
-            );
+            box(side * 4.5, 1.65, z - 1.5 + i * 0.5, 0.08, 2.8, 0.08, metal);
           }
           box(side * 4.5, 0.25, z, 0.08, 0.08, 3.1, metal);
           box(side * 4.5, 3.05, z, 0.08, 0.08, 3.1, metal);
@@ -209,7 +136,7 @@
           box(side * 6.6, 0.42, z + 1.6, 1.8, 0.32, 2.8, metal);
           box(side * 6.6, 0.68, z + 1.6, 1.65, 0.18, 2.6, mattress);
 
-          // Окно с решёткой на внешней стене камеры
+          // Окно и решётка
           box(side * 7.68, 2.65, z, 0.08, 0.9, 1.8, windowMaterial);
           box(side * 7.6, 2.65, z, 0.12, 0.08, 1.9, metal);
           box(side * 7.6, 2.65, z, 0.12, 0.9, 0.08, metal);
@@ -218,23 +145,31 @@
         }
       }
 
-      // Потолочные лампы коридора
-      const lampMaterial = new THREE.MeshStandardMaterial({
-        color: 0xffdf9a,
-        emissive: 0x6a4310
-      });
-
+      // Декоративные потолочные лампы
       for (const z of roomPositions) {
-        box(0, 3.88, z, 1.2, 0.08, 0.35, lampMaterial);
+        box(0, 3.88, z, 1.2, 0.08, 0.35, lampMaterial, false);
       }
 
       const keys = {};
-      window.addEventListener('keydown', event => {
-        keys[event.code] = true;
-      });
-      window.addEventListener('keyup', event => {
-        keys[event.code] = false;
-      });
+      window.addEventListener('keydown', event => keys[event.code] = true);
+      window.addEventListener('keyup', event => keys[event.code] = false);
+
+      // Проверка столкновения игрока с препятствием
+      const playerRadius = 0.35;
+
+      function canMoveTo(x, z) {
+        for (const obstacle of obstacles) {
+          const nearestX = THREE.MathUtils.clamp(x, obstacle.minX, obstacle.maxX);
+          const nearestZ = THREE.MathUtils.clamp(z, obstacle.minZ, obstacle.maxZ);
+          const dx = x - nearestX;
+          const dz = z - nearestZ;
+
+          if (dx * dx + dz * dz < playerRadius * playerRadius) {
+            return false;
+          }
+        }
+        return true;
+      }
 
       const clock = new THREE.Clock();
 
@@ -244,18 +179,24 @@
 
         if (controls.isLocked) {
           const speed = 4 * delta;
+          const oldX = camera.position.x;
+          const oldZ = camera.position.z;
 
           if (keys.KeyW || keys.ArrowUp) controls.moveForward(speed);
           if (keys.KeyS || keys.ArrowDown) controls.moveForward(-speed);
           if (keys.KeyA || keys.ArrowLeft) controls.moveRight(-speed);
           if (keys.KeyD || keys.ArrowRight) controls.moveRight(speed);
 
-          camera.position.x = THREE.MathUtils.clamp(camera.position.x, -7.5, 7.5);
-          camera.position.z = THREE.MathUtils.clamp(
-            camera.position.z,
-            -corridorEnd + 1,
-            corridorEnd - 1
-          );
+          const newX = THREE.MathUtils.clamp(camera.position.x, -7.5, 7.5);
+          const newZ = THREE.MathUtils.clamp(camera.position.z, -corridorEnd + 1, corridorEnd - 1);
+
+          // Разрешаем скользить вдоль стен, не проходя сквозь них
+          if (canMoveTo(newX, oldZ)) camera.position.x = newX;
+          else camera.position.x = oldX;
+
+          if (canMoveTo(camera.position.x, newZ)) camera.position.z = newZ;
+          else camera.position.z = oldZ;
+
           camera.position.y = 1.65;
         }
 
@@ -265,9 +206,9 @@
       animate();
 
       window.addEventListener('resize', () => {
-        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.aspect = innerWidth / innerHeight;
         camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setSize(innerWidth, innerHeight);
       });
     } catch (error) {
       errorBox.style.display = 'block';
