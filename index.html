@@ -248,8 +248,12 @@
             }
           }
 
-          nearestDoor.open = !nearestDoor.open;
-          nearestDoor.targetZ = nearestDoor.open ? nearestDoor.openZ : nearestDoor.closedZ;
+          if (nearestDoor) {
+           nearestDoor.open = !nearestDoor.open;
+           nearestDoor.targetZ = nearestDoor.open ? nearestDoor.openZ : nearestDoor.closedZ;
+           updateDoorCollisions();
+         }
+
           updateDoorCollisions();
 
           }
