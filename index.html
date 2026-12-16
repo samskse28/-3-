@@ -68,7 +68,10 @@
       const wall = new THREE.MeshStandardMaterial({ color: 0x777a76, roughness: 0.95 });
       const floor = new THREE.MeshStandardMaterial({ color: 0x454947, roughness: 1 });
       const ceilingMaterial = new THREE.MeshStandardMaterial({
-        color: 0x858a84, roughness: 1, side: THREE.DoubleSide
+      color: 0x929890,
+      emissive: 0x252a25,
+      roughness: 1,
+      side: THREE.DoubleSidе
       });
       const metal = new THREE.MeshStandardMaterial({ color: 0x353c40, metalness: 0.4, roughness: 0.6 });
       const mattress = new THREE.MeshStandardMaterial({ color: 0x66716c, roughness: 0.9 });
