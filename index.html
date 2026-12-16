@@ -28,7 +28,7 @@
     <p>10 камер и длинный коридор</p>
     <button id="start">Войти</button>
   </div>
-  <div id="help">WASD — ходить · мышь — смотреть · E — дверь · Esc — освободить курсор</div>
+  <div id="help">WASD — ходить · мышь — смотреть · E — дверь · F — свет камеры · Esc — освободить курсор</div>
   <div id="crosshair">+</div>
   <div id="error"></div>
 
@@ -60,10 +60,10 @@
       controls.addEventListener('lock', () => panel.style.display = 'none');
       controls.addEventListener('unlock', () => panel.style.display = 'block');
 
-      const ambientLight = new THREE.HemisphereLight(0xc4d0d6, 0x38332d, 2.0);
+      const ambientLight = new THREE.HemisphereLight(0xc4d0d6, 0x38332d, 1.8);
       scene.add(ambientLight);
 
-      const sunlight = new THREE.DirectionalLight(0xffe6c2, 1.5);
+      const sunlight = new THREE.DirectionalLight(0xffe6c2, 1.1);
       sunlight.position.set(-5, 10, 4);
       scene.add(sunlight);
 
@@ -78,11 +78,12 @@
       const metal = new THREE.MeshStandardMaterial({ color: 0x353c40, metalness: 0.4, roughness: 0.6 });
       const mattress = new THREE.MeshStandardMaterial({ color: 0x66716c, roughness: 0.9 });
       const windowMaterial = new THREE.MeshStandardMaterial({ color: 0x52636a, emissive: 0x101a1e });
+      const switchOffMaterial = new THREE.MeshStandardMaterial({ color: 0x303530, roughness: 0.5 });
+      const switchOnMaterial = new THREE.MeshStandardMaterial({ color: 0x9b1717, roughness: 0.5 });
+      const beaconOnMaterial = new THREE.MeshStandardMaterial({ color: 0x8b1111, emissive: 0x220000, roughness: 0.35 });
+      const beaconOffMaterial = new THREE.MeshStandardMaterial({ color: 0xff2020, emissive: 0xaa0000, roughness: 0.35 });
+      const lampMaterial = new THREE.MeshStandardMaterial({ color: 0xffdf9a, emissive: 0x6a4310 });
 
-     JavaScriptconst lampMaterial = new THREE.MeshStandardMaterial({ color: 0xffdf9a, emissive: 0x6a4310 });
-      const redBeaconMaterial = new THREE.MeshStandardMaterial({ color: 0xff2020, emissive: 0xaa0000 });
-      const cells = [];
-      const ceilingLamps = [];
       const solidWalls = [];
       const doors = [];
       const cells = [];
@@ -155,66 +156,63 @@
         return door;
       }
 
-      // Коридор, светлый потолок и торцевые стены
+      // Коридор, потолок и торцевые стены
       box(0, -0.15, 0, 9, 0.3, corridorLength, floor);
       box(0, 4.1, 0, 9, 0.3, corridorLength, ceilingMaterial);
       box(0, 2, -corridorEnd, 9, 4, 0.3, wall);
       box(0, 2, corridorEnd, 9, 4, 0.3, wall);
-      addSolidWall(0, -corridorEnd, 9, 0.3);
-      addSolidWall(0, corridorEnd, 9, 0.3);
 
-      // Камеры и дверные проёмы
+      // Камеры и проёмы по обе стороны коридора
       for (const side of [-1, 1]) {
         for (const z of roomPositions) {
           const z1 = z - 3.25;
           const z2 = z + 3.25;
-
           box(side * 4.35, 2, z1, 0.3, 4, 3.5, wall);
-          addSolidWall(side * 4.35, z1, 0.3, 3.5);
-
           box(side * 4.35, 2, z2, 0.3, 4, 3.5, wall);
-          addSolidWall(side * 4.35, z2, 0.3, 3.5);
         }
 
         box(side * 6.1, -0.12, 0, 3.5, 0.25, corridorLength, floor);
         box(side * 6.1, 4.1, 0, 3.5, 0.3, corridorLength, ceilingMaterial);
         box(side * 7.85, 2, 0, 0.25, 4, corridorLength, wall);
-        addSolidWall(side * 7.85, 0, 0.25, corridorLength);
 
         for (const z of roomPositions) {
           const dividerZ = z - 5;
           if (dividerZ > -corridorEnd + 0.5 && dividerZ < corridorEnd - 0.5) {
             box(side * 6.1, 2, dividerZ, 3.5, 4, 0.25, wall);
-            addSolidWall(side * 6.1, dividerZ, 3.5, 0.25);
           }
 
           createDoor(side, z);
+
           // Выключатель на стене рядом с камерой
-const switchPlate = box(side * 4.12, 1.45, z - 2.45, 0.12, 0.28, 0.2, metal);
-const switchButton = box(
-  side * 4.04, 1.45, z - 2.45,
-  0.06, 0.12, 0.08,
-  new THREE.MeshStandardMaterial({ color: 0x303530 })
-);
+          box(side * 4.12, 1.45, z - 2.45, 0.12, 0.28, 0.2, metal);
+          const switchButton = box(side * 4.04, 1.45, z - 2.45, 0.06, 0.12, 0.08, switchOffMaterial);
 
-// Красный сигнальный плафон над камерой
-const beaconBase = box(side * 7.25, 3.35, z, 0.42, 0.18, 0.42, metal);
-const beaconDome = new THREE.Mesh(
-  new THREE.SphereGeometry(0.2, 12, 8),
-  redBeaconMaterial
-);
-beaconDome.position.set(side * 7.25, 3.56, z);
-scene.add(beaconDome);
+          // Красный сигнальный маяк над камерой
+          box(side * 7.25, 3.35, z, 0.42, 0.18, 0.42, metal);
+          const beaconDome = new THREE.Mesh(
+            new THREE.SphereGeometry(0.2, 12, 8),
+            beaconOnMaterial
+          );
+          beaconDome.position.set(side * 7.25, 3.56, z);
+          scene.add(beaconDome);
 
-const redGlow = new THREE.PointLight(0xff1717, 0, 5);
-redGlow.position.set(side * 7.25, 3.55, z);
-scene.add(redGlow);
+          const redGlow = new THREE.PointLight(0xff1717, 0, 5);
+          redGlow.position.set(side * 7.25, 3.55, z);
+          scene.add(redGlow);
 
-const cellLight = new THREE.PointLight(0xffe6bd, 0.8, 8);
-cellLight.position.set(side * 6.1, 3.35, z);
-scene.add(cellLight);
+          const cellLight = new THREE.PointLight(0xffe6bd, 0.8, 8);
+          cellLight.position.set(side * 6.1, 3.35, z);
+          scene.add(cellLight);
 
-cells.push({ side, z, lightOn: true, switchButton, beaconDome, redGlow, cellLight });
+          cells.push({
+            side,
+            z,
+            lightOn: true,
+            switchButton,
+            beaconDome,
+            redGlow,
+            cellLight
+          });
 
           // Кровать, матрас и окно
           box(side * 6.6, 0.42, z + 1.6, 1.8, 0.32, 2.8, metal);
@@ -227,26 +225,30 @@ cells.push({ side, z, lightOn: true, switchButton, beaconDome, redGlow, cellLigh
         }
       }
 
-      // Потолочные плафоны: металлическая основа и светящаяся панель
+      // Потолочные плафоны
       for (const z of roomPositions) {
         box(0, 3.94, z, 1.35, 0.16, 0.5, metal);
-        const diffuser = box(0, 3.83, z, 1.1, 0.06, 0.34, lampMaterial);
-        ceilingLamps.push(diffuser);
+        box(0, 3.83, z, 1.1, 0.06, 0.34, lampMaterial);
       }
 
-      // Переключение обычного и красного света на F
+      // Дополнительные потолочные светильники над камерами
+      for (const side of [-1, 1]) {
+        for (const z of roomPositions) {
+          box(side * 6.1, 3.94, z, 1.1, 0.14, 0.45, metal);
+          box(side * 6.1, 3.83, z, 0.9, 0.06, 0.3, lampMaterial);
+        }
+      }
+
       const alarmLight = new THREE.PointLight(0xff0000, 0, 45);
       alarmLight.position.set(0, 3.4, 0);
       scene.add(alarmLight);
-
-      let lightsOn = true;
 
       function updateDoorCollisions() {
         solidWalls.length = 0;
 
         addSolidWall(0, -corridorEnd, 9, 0.3);
         addSolidWall(0, corridorEnd, 9, 0.3);
-        
+
         for (const side of [-1, 1]) {
           for (const z of roomPositions) {
             addSolidWall(side * 4.35, z - 3.25, 0.3, 3.5);
@@ -277,57 +279,43 @@ cells.push({ side, z, lightOn: true, switchButton, beaconDome, redGlow, cellLigh
       const keys = {};
       window.addEventListener('keydown', event => {
         keys[event.code] = true;
+
+        // F переключает свет ближайшей камеры
         if (event.code === 'KeyF' && controls.isLocked && !event.repeat) {
-  let nearestCell = null;
-  let nearestDistance = 2.2;
+          let nearestCell = null;
+          let nearestDistance = 2.2;
 
-  for (const cell of cells) {
-    const distance = Math.hypot(
-      camera.position.x - cell.side * 4.1,
-      camera.position.z - (cell.z - 2.45)
-    );
+          for (const cell of cells) {
+            const distance = Math.hypot(
+              camera.position.x - cell.side * 4.1,
+              camera.position.z - (cell.z - 2.45)
+            );
 
-    if (distance < nearestDistance) {
-      nearestCell = cell;
-      nearestDistance = distance;
-    }
-  }
+            if (distance < nearestDistance) {
+              nearestCell = cell;
+              nearestDistance = distance;
+            }
+          }
 
-  if (nearestCell) {
-    nearestCell.lightOn = !nearestCell.lightOn;
-    nearestCell.cellLight.intensity = nearestCell.lightOn ? 0.8 : 0;
-    nearestCell.redGlow.intensity = nearestCell.lightOn ? 0 : 1.2;
-    nearestCell.beaconDome.material.color.setHex(
-      nearestCell.lightOn ? 0x8b1111 : 0xff2020
-    );
-    nearestCell.beaconDome.material.emissive.setHex(
-      nearestCell.lightOn ? 0x220000 : 0xaa0000
-    );
-    nearestCell.switchButton.material.color.setHex(
-      nearestCell.lightOn ? 0x303530 : 0x9b1717
-    );
-  }
-}
-
-          lightsOn = !lightsOn;
-          ambientLight.intensity = lightsOn ? 2.0 : 0.25;
-          sunlight.intensity = lightsOn ? 1.5 : 0;
-          alarmLight.intensity = lightsOn ? 0 : 2.5;
-
-          for (const lamp of ceilingLamps) {
-            lamp.material = lightsOn ? lampMaterial : redLampMaterial;
+          if (nearestCell) {
+            nearestCell.lightOn = !nearestCell.lightOn;
+            nearestCell.cellLight.intensity = nearestCell.lightOn ? 0.8 : 0;
+            nearestCell.redGlow.intensity = nearestCell.lightOn ? 0 : 1.2;
+            nearestCell.beaconDome.material = nearestCell.lightOn ? beaconOnMaterial : beaconOffMaterial;
+            nearestCell.switchButton.material = nearestCell.lightOn ? switchOffMaterial : switchOnMaterial;
           }
         }
 
+        // E плавно открывает или закрывает ближайшую дверь
         if (event.code === 'KeyE' && controls.isLocked && !event.repeat) {
           let nearestDoor = null;
           let nearestDistance = 2.5;
 
           for (const door of doors) {
-            const dx = camera.position.x - door.side * 4.5;
-            const dz = camera.position.z - door.z;
-            const distance = Math.hypot(dx, dz);
-
+            const distance = Math.hypot(
+              camera.position.x - door.side * 4.5,
+              camera.position.z - door.z
+            );
             if (distance < nearestDistance) {
               nearestDoor = door;
               nearestDistance = distance;
@@ -390,7 +378,6 @@ cells.push({ side, z, lightOn: true, switchButton, beaconDome, redGlow, cellLigh
         }
 
         if (doorsMoved) updateDoorCollisions();
-
         renderer.render(scene, camera);
       }
 
