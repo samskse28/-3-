@@ -399,31 +399,53 @@
         });
       }
 
-      // Пять маленьких подписанных рычажков внутри щитка.
-      for (let i = 0; i < corridorLamps.length; i++) {
-        const rowZ = breakerZ - 0.25 + i * 0.125;
-
-        const label = makePanelLabel('П' + (i + 1));
-        label.position.set(breakerX + 0.1, 1.65, rowZ);
-        label.rotation.y = Math.PI / 2;
-        scene.add(label);
-
-        const switchMaterial = new THREE.MeshStandardMaterial({
-          color: 0x62bd70,
-          emissive: 0x14351a,
-          roughness: 0.55
-        });
-        breakerSwitchMaterials.push(switchMaterial);
-
-        const lever = new THREE.Mesh(
-          new THREE.BoxGeometry(0.045, 0.09, 0.055),
-          switchMaterial
-        );
-        lever.position.set(breakerX + 0.145, 1.65, rowZ);
-        lever.userData.lampIndex = i;
-        scene.add(lever);
-        breakerSwitches.push(lever);
-      }
+     // Пять компактных подписанных тумблеров внутри щитка.
+for (let i = 0; i < corridorLamps.length; i++) {
+const rowZ = breakerZ - 0.25 + i * 0.125;
+const label = makePanelLabel('П' + (i + 1));
+label.scale.set(0.55, 0.55, 1);
+label.position.set(breakerX + 0.075, 1.65, rowZ);
+label.rotation.y = Math.PI / 2;
+scene.add(label);
+const switchMaterial = new THREE.MeshStandardMaterial({
+color: 0x62bd70,
+emissive: 0x102915,
+roughness: 0.4,
+metalness: 0.25
+});
+breakerSwitchMaterials.push(switchMaterial);
+// Тёмная монтажная площадка и приподнятый рычаг.
+const switchBase = new THREE.Mesh(
+new THREE.BoxGeometry(0.035, 0.105, 0.08),
+new THREE.MeshStandardMaterial({
+color: 0x252b29,
+metalness: 0.45,
+roughness: 0.55
+})
+);
+switchBase.position.set(breakerX + 0.12, 1.65, rowZ);
+scene.add(switchBase);
+const lever = new THREE.Mesh(
+new THREE.BoxGeometry(0.055, 0.075, 0.045),
+switchMaterial
+);
+lever.position.set(breakerX + 0.17, 1.65, rowZ);
+lever.userData.lampIndex = i;
+scene.add(lever);
+// Светлая верхняя грань помогает заметить наклон тумблера.
+const leverCap = new THREE.Mesh(
+new THREE.BoxGeometry(0.057, 0.018, 0.047),
+new THREE.MeshStandardMaterial({
+color: 0xc3d1c5,
+metalness: 0.3,
+roughness: 0.35
+})
+);
+leverCap.position.set(breakerX + 0.17, 1.69, rowZ);
+leverCap.userData.lampIndex = i;
+scene.add(leverCap);
+breakerSwitches.push(lever, leverCap);
+}
 
       // Подпись аварийного режима на внутренней панели.
       const emergencyLabel = makePanelLabel('АВАРИЯ');
@@ -486,13 +508,26 @@
       }
 
       function updateSwitchAppearance(index) {
-        const isOn = corridorLamps[index].normalOn;
-        const lever = breakerSwitches[index];
-        lever.position.x = breakerX + (isOn ? 0.145 : 0.105);
-        breakerSwitchMaterials[index].color.setHex(isOn ? 0x62bd70 : 0x7d4747);
-        breakerSwitchMaterials[index].emissive.setHex(isOn ? 0x14351a : 0x270909);
-      }
-
+const isOn = corridorLamps[index].normalOn;
+const lever = breakerSwitches.find(
+object => object.userData.lampIndex === index && object.geometry.parameters.height === 0.075
+);
+if (!lever) return;
+lever.position.x = breakerX + (isOn ? 0.17 : 0.13);
+lever.rotation.z = isOn ? 0.28 : -0.28;
+breakerSwitchMaterials[index].color.setHex(isOn ? 0x62bd70 : 0x7d4747);
+breakerSwitchMaterials[index].emissive.setHex(isOn ? 0x102915 : 0x270909);
+for (const object of breakerSwitches) {
+if (
+object.userData.lampIndex === index &&
+object.geometry.parameters.height === 0.018
+) {
+object.position.x = lever.position.x;
+object.position.y = isOn ? 1.69 : 1.65;
+object.rotation.z = lever.rotation.z;
+}
+}
+}
       function toggleEmergencyMode() {
         emergencyMode = !emergencyMode;
 
