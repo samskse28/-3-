@@ -41,7 +41,7 @@
     try {
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x15191d);
-      scene.fog = new THREE.Fog(0x15191d, 18, 60);
+      scene.fog = new THREE.Fog(0x15191d, 25, 70);
 
       const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 140);
       camera.position.set(0, 1.65, 16);
@@ -60,21 +60,25 @@
       controls.addEventListener('lock', () => panel.style.display = 'none');
       controls.addEventListener('unlock', () => panel.style.display = 'block');
 
-      scene.add(new THREE.HemisphereLight(0xb9c9d8, 0x29221d, 1.8));
+      scene.add(new THREE.HemisphereLight(0xc4d0d6, 0x38332d, 2.0));
 
-      const sunlight = new THREE.DirectionalLight(0xffe6c2, 1.2);
+      const sunlight = new THREE.DirectionalLight(0xffe6c2, 1.5);
       sunlight.position.set(-5, 10, 4);
       scene.add(sunlight);
 
       const wall = new THREE.MeshStandardMaterial({ color: 0x777a76, roughness: 0.95 });
       const floor = new THREE.MeshStandardMaterial({ color: 0x454947, roughness: 1 });
-      const ceilingMaterial = new THREE.MeshStandardMaterial({ color: 0x292b2a, roughness: 1 });
-      const metal = new THREE.MeshStandardMaterial({ color: 0x353c40, metalness: 0.45, roughness: 0.55 });
+      const ceilingMaterial = new THREE.MeshStandardMaterial({
+        color: 0x626662,
+        roughness: 1,
+        side: THREE.DoubleSide
+      });
+      const metal = new THREE.MeshStandardMaterial({ color: 0x353c40, metalness: 0.4, roughness: 0.6 });
       const mattress = new THREE.MeshStandardMaterial({ color: 0x66716c, roughness: 0.9 });
       const windowMaterial = new THREE.MeshStandardMaterial({ color: 0x52636a, emissive: 0x101a1e });
       const lampMaterial = new THREE.MeshStandardMaterial({ color: 0xffdf9a, emissive: 0x6a4310 });
 
-      // Стены и мебель попадают в список препятствий
+      // Препятствия задаются вручную; проёмы дверей остаются свободными
       const obstacles = [];
 
       function box(x, y, z, width, height, depth, material, blocksPlayer = true) {
@@ -93,11 +97,20 @@
         return mesh;
       }
 
+      function addWallObstacle(x1, x2, z1, z2) {
+        obstacles.push({
+          minX: Math.min(x1, x2),
+          maxX: Math.max(x1, x2),
+          minZ: Math.min(z1, z2),
+          maxZ: Math.max(z1, z2)
+        });
+      }
+
       const corridorLength = 50;
       const corridorEnd = corridorLength / 2;
       const roomPositions = [-20, -10, 0, 10, 20];
 
-      // Пол и потолок коридора
+      // Пол и потолок коридора — потолок виден с обеих сторон
       box(0, -0.15, 0, 9, 0.3, corridorLength, floor);
       box(0, 4.1, 0, 9, 0.3, corridorLength, ceilingMaterial, false);
 
@@ -105,29 +118,48 @@
       box(0, 2, -corridorEnd, 9, 4, 0.3, wall);
       box(0, 2, corridorEnd, 9, 4, 0.3, wall);
 
-      // Боковые стены коридора с проёмами для камер
+      // Боковые стены коридора: видимые участки и препятствия совпадают
       for (const side of [-1, 1]) {
         for (const z of roomPositions) {
-          box(side * 4.35, 2, z - 3.25, 0.3, 4, 3.5, wall);
-          box(side * 4.35, 2, z + 3.25, 0.3, 4, 3.5, wall);
+          const firstZ = z - 3.25;
+          const secondZ = z + 3.25;
+
+          box(side * 4.35, 2, firstZ, 0.3, 4, 3.5, wall);
+          addWallObstacle(side * 4.35 - 0.15, side * 4.35 + 0.15, firstZ - 1.75, firstZ + 1.75);
+
+          box(side * 4.35, 2, secondZ, 0.3, 4, 3.5, wall);
+          addWallObstacle(side * 4.35 - 0.15, side * 4.35 + 0.15, secondZ - 1.75, secondZ + 1.75);
         }
       }
 
-      // Пять камер по обе стороны коридора
+      // Торцевые стены тоже блокируют движение
+      addWallObstacle(-4.5, 4.5, -corridorEnd - 0.15, -corridorEnd + 0.15);
+      addWallObstacle(-4.5, 4.5, corridorEnd - 0.15, corridorEnd + 0.15);
+
+      // Камеры с двух сторон коридора
       for (const side of [-1, 1]) {
-        box(side * 6.1, -0.12, 0, 3.5, 0.25, corridorLength, floor);
-        box(side * 6.1, 4.1, 0, 3.5, 0.3, corridorLength, ceilingMaterial, false);
+        const wingX = side * 6.1;
+
+        box(wingX, -0.12, 0, 3.5, 0.25, corridorLength, floor);
+        box(wingX, 4.1, 0, 3.5, 0.3, corridorLength, ceilingMaterial, false);
         box(side * 7.85, 2, 0, 0.25, 4, corridorLength, wall);
 
+        // Наружная стена камерного крыла
+        addWallObstacle(side * 7.85 - 0.125, side * 7.85 + 0.125, -corridorEnd, corridorEnd);
+
         for (const z of roomPositions) {
+          // Перегородки между камерами
           const dividerZ = z - 5;
           if (dividerZ > -corridorEnd + 0.5 && dividerZ < corridorEnd - 0.5) {
-            box(side * 6.1, 2, dividerZ, 3.5, 4, 0.25, wall);
+            box(wingX, 2, dividerZ, 3.5, 4, 0.25, wall);
+            addWallObstacle(side * 4.35, side * 7.85, dividerZ - 0.125, dividerZ + 0.125);
           }
 
-          // Решётчатая дверь
+          // Решётчатая дверь поперёк прохода
           for (let i = 0; i < 7; i++) {
-            box(side * 4.5, 1.65, z - 1.5 + i * 0.5, 0.08, 2.8, 0.08, metal);
+            const barZ = z - 1.5 + i * 0.5;
+            box(side * 4.5, 1.65, barZ, 0.08, 2.8, 0.08, metal);
+            addWallObstacle(side * 4.5 - 0.08, side * 4.5 + 0.08, barZ - 0.08, barZ + 0.08);
           }
           box(side * 4.5, 0.25, z, 0.08, 0.08, 3.1, metal);
           box(side * 4.5, 3.05, z, 0.08, 0.08, 3.1, metal);
@@ -136,7 +168,7 @@
           box(side * 6.6, 0.42, z + 1.6, 1.8, 0.32, 2.8, metal);
           box(side * 6.6, 0.68, z + 1.6, 1.65, 0.18, 2.6, mattress);
 
-          // Окно и решётка
+          // Окно с решёткой на внешней стене
           box(side * 7.68, 2.65, z, 0.08, 0.9, 1.8, windowMaterial);
           box(side * 7.6, 2.65, z, 0.12, 0.08, 1.9, metal);
           box(side * 7.6, 2.65, z, 0.12, 0.9, 0.08, metal);
@@ -145,7 +177,7 @@
         }
       }
 
-      // Декоративные потолочные лампы
+      // Потолочные лампы коридора
       for (const z of roomPositions) {
         box(0, 3.88, z, 1.2, 0.08, 0.35, lampMaterial, false);
       }
@@ -154,7 +186,6 @@
       window.addEventListener('keydown', event => keys[event.code] = true);
       window.addEventListener('keyup', event => keys[event.code] = false);
 
-      // Проверка столкновения игрока с препятствием
       const playerRadius = 0.35;
 
       function canMoveTo(x, z) {
@@ -178,23 +209,23 @@
         const delta = Math.min(clock.getDelta(), 0.05);
 
         if (controls.isLocked) {
-          const speed = 4 * delta;
           const oldX = camera.position.x;
           const oldZ = camera.position.z;
+          const speed = 4 * delta;
 
           if (keys.KeyW || keys.ArrowUp) controls.moveForward(speed);
           if (keys.KeyS || keys.ArrowDown) controls.moveForward(-speed);
           if (keys.KeyA || keys.ArrowLeft) controls.moveRight(-speed);
           if (keys.KeyD || keys.ArrowRight) controls.moveRight(speed);
 
-          const newX = THREE.MathUtils.clamp(camera.position.x, -7.5, 7.5);
-          const newZ = THREE.MathUtils.clamp(camera.position.z, -corridorEnd + 1, corridorEnd - 1);
+          const targetX = THREE.MathUtils.clamp(camera.position.x, -7.5, 7.5);
+          const targetZ = THREE.MathUtils.clamp(camera.position.z, -corridorEnd + 1, corridorEnd - 1);
 
-          // Разрешаем скользить вдоль стен, не проходя сквозь них
-          if (canMoveTo(newX, oldZ)) camera.position.x = newX;
+          // Проверяем новое положение по каждой оси отдельно — можно скользить вдоль стен
+          if (canMoveTo(targetX, oldZ)) camera.position.x = targetX;
           else camera.position.x = oldX;
 
-          if (canMoveTo(camera.position.x, newZ)) camera.position.z = newZ;
+          if (canMoveTo(camera.position.x, targetZ)) camera.position.z = targetZ;
           else camera.position.z = oldZ;
 
           camera.position.y = 1.65;
