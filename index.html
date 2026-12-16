@@ -88,6 +88,28 @@
       const corridorLength = 50;
       const corridorEnd = corridorLength / 2;
       const roomPositions = [-20, -10, 0, 10, 20];
+      const solidWalls = [];
+
+function addSolidWall(x, z, width, depth) {
+  solidWalls.push({
+    minX: x - width / 2,
+    maxX: x + width / 2,
+    minZ: z - depth / 2,
+    maxZ: z + depth / 2
+  });
+}
+
+function isBlocked(x, z) {
+  const radius = 0.35;
+
+  return solidWalls.some(wall => {
+    const nearestX = THREE.MathUtils.clamp(x, wall.minX, wall.maxX);
+    const nearestZ = THREE.MathUtils.clamp(z, wall.minZ, wall.maxZ);
+    const dx = x - nearestX;
+    const dz = z - nearestZ;
+    return dx * dx + dz * dz < radius * radius;
+  });
+}
 
       // Пол, потолок и торцевые стены коридора
       box(0, -0.15, 0, 9, 0.3, corridorLength, floor);
@@ -99,7 +121,9 @@
       for (const side of [-1, 1]) {
         for (const z of roomPositions) {
           box(side * 4.35, 2, z - 3.25, 0.3, 4, 3.5, wall);
+          addSolidWall(side * 4.35, z - 3.25, 0.3, 3.5);
           box(side * 4.35, 2, z + 3.25, 0.3, 4, 3.5, wall);
+          addSolidWall(side * 4.35, z + 3.25, 0.3, 3.5);
         }
 
         box(side * 6.1, -0.12, 0, 3.5, 0.25, corridorLength, floor);
