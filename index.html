@@ -76,7 +76,7 @@
     <p>10 камер и длинный коридор</p>
     <button id="start">Войти</button>
   </div>
-  <div id="help">WASD — ходить · мышь — смотреть · E — дверь / щиток · F — выбранная кнопка · Esc — освободить курсор</div>
+  <div id="help">WASD — ходить · мышь — смотреть · E — дверь / щиток · F — нажать выбранную кнопку · Esc — освободить курсор</div>
   <div id="crosshair">+</div>
   <div id="error"></div>
   <script type="module">
@@ -245,7 +245,7 @@
       box(0, 2, -corridorEnd, 9, 4, 0.3, wall);
       box(0, 2, corridorEnd, 9, 4, 0.3, wall);
 
-      // Объёмный корпус щитка и задняя панель.
+      // Объёмный корпус щитка.
       const breakerBodyMaterial = new THREE.MeshStandardMaterial({
         color: 0x4c5653,
         metalness: 0.55,
@@ -308,7 +308,7 @@
       hinge.position.set(breakerHingeX, 1.65, breakerZ);
       scene.add(hinge);
 
-      // Дверца с ручкой. Она вращается вокруг боковой оси.
+      // Дверца с ручкой вращается вокруг боковой оси.
       const breakerDoor = new THREE.Mesh(
         new THREE.BoxGeometry(0.09, breakerHeight, breakerWidth),
         new THREE.MeshStandardMaterial({
@@ -393,7 +393,7 @@
           scene.add(redGlow);
           beaconLamps.push({ dome: beaconDome, light: redGlow });
 
-          // Мебель и окно. Ламп внутри камер нет.
+          // Мебель и окно. Отдельных ламп внутри камер нет.
           box(side * 6.6, 0.42, z + 1.6, 1.8, 0.32, 2.8, metal);
           box(side * 6.6, 0.68, z + 1.6, 1.65, 0.18, 2.6, mattress);
           box(side * 7.68, 2.65, z, 0.08, 0.9, 1.8, windowMaterial);
@@ -431,7 +431,7 @@
         });
       }
 
-      // Пять зелёных кнопок управляют пятью коридорными плафонами.
+      // Пять зелёных кнопок управляют коридорными плафонами.
       for (let i = 0; i < corridorLamps.length; i++) {
         const z = breakerZ - 0.26 + i * 0.13;
 
@@ -466,7 +466,7 @@
         breakerButtons.push(button);
       }
 
-      // Красная кнопка включает аварийное освещение.
+      // Красная кнопка аварийного освещения.
       const emergencySocket = new THREE.Mesh(
         new THREE.CylinderGeometry(0.09, 0.09, 0.055, 24),
         new THREE.MeshStandardMaterial({
