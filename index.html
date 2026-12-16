@@ -277,6 +277,37 @@ cells.push({ side, z, lightOn: true, switchButton, beaconDome, redGlow, cellLigh
       const keys = {};
       window.addEventListener('keydown', event => {
         keys[event.code] = true;
+        if (event.code === 'KeyF' && controls.isLocked && !event.repeat) {
+  let nearestCell = null;
+  let nearestDistance = 2.2;
+
+  for (const cell of cells) {
+    const distance = Math.hypot(
+      camera.position.x - cell.side * 4.1,
+      camera.position.z - (cell.z - 2.45)
+    );
+
+    if (distance < nearestDistance) {
+      nearestCell = cell;
+      nearestDistance = distance;
+    }
+  }
+
+  if (nearestCell) {
+    nearestCell.lightOn = !nearestCell.lightOn;
+    nearestCell.cellLight.intensity = nearestCell.lightOn ? 0.8 : 0;
+    nearestCell.redGlow.intensity = nearestCell.lightOn ? 0 : 1.2;
+    nearestCell.beaconDome.material.color.setHex(
+      nearestCell.lightOn ? 0x8b1111 : 0xff2020
+    );
+    nearestCell.beaconDome.material.emissive.setHex(
+      nearestCell.lightOn ? 0x220000 : 0xaa0000
+    );
+    nearestCell.switchButton.material.color.setHex(
+      nearestCell.lightOn ? 0x303530 : 0x9b1717
+    );
+  }
+}
 
           lightsOn = !lightsOn;
           ambientLight.intensity = lightsOn ? 2.0 : 0.25;
