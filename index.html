@@ -257,7 +257,6 @@
       window.addEventListener('keydown', event => {
         keys[event.code] = true;
 
-        if (event.code === 'KeyF' && !event.repeat) {
           lightsOn = !lightsOn;
           ambientLight.intensity = lightsOn ? 2.0 : 0.25;
           sunlight.intensity = lightsOn ? 1.5 : 0;
