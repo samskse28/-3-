@@ -28,7 +28,7 @@
     <p>10 камер и длинный коридор</p>
     <button id="start">Войти</button>
   </div>
-  <div id="help">WASD — ходить · мышь — смотреть · E — дверь · F — свет камеры · Esc — освободить курсор</div>
+  <div id="help">WASD — ходить · мышь — смотреть · E — дверь / щиток · F — свет щитка · Esc — освободить курсор</div>
   <div id="crosshair">+</div>
   <div id="error"></div>
 
@@ -67,6 +67,10 @@
       sunlight.position.set(-5, 10, 4);
       scene.add(sunlight);
 
+      const alarmLight = new THREE.PointLight(0xff2020, 0, 42);
+      alarmLight.position.set(0, 3.2, 0);
+      scene.add(alarmLight);
+
       const wall = new THREE.MeshStandardMaterial({ color: 0x777a76, roughness: 0.95 });
       const floor = new THREE.MeshStandardMaterial({ color: 0x454947, roughness: 1 });
       const ceilingMaterial = new THREE.MeshStandardMaterial({
@@ -78,19 +82,22 @@
       const metal = new THREE.MeshStandardMaterial({ color: 0x353c40, metalness: 0.4, roughness: 0.6 });
       const mattress = new THREE.MeshStandardMaterial({ color: 0x66716c, roughness: 0.9 });
       const windowMaterial = new THREE.MeshStandardMaterial({ color: 0x52636a, emissive: 0x101a1e });
-      const switchOffMaterial = new THREE.MeshStandardMaterial({ color: 0x303530, roughness: 0.5 });
-      const switchOnMaterial = new THREE.MeshStandardMaterial({ color: 0x9b1717, roughness: 0.5 });
-      const beaconOnMaterial = new THREE.MeshStandardMaterial({ color: 0x8b1111, emissive: 0x220000, roughness: 0.35 });
-      const beaconOffMaterial = new THREE.MeshStandardMaterial({ color: 0xff2020, emissive: 0xaa0000, roughness: 0.35 });
       const lampMaterial = new THREE.MeshStandardMaterial({ color: 0xffdf9a, emissive: 0x6a4310 });
+      const redLampMaterial = new THREE.MeshStandardMaterial({ color: 0xff2020, emissive: 0xaa0000 });
 
       const solidWalls = [];
       const doors = [];
-      const cells = [];
       const roomPositions = [-20, -10, 0, 10, 20];
       const corridorLength = 50;
       const corridorEnd = corridorLength / 2;
       const playerRadius = 0.35;
+      const corridorLamps = [];
+
+      // Электрощит находится на левой стене, недалеко от спавна.
+      const breakerX = -4.08;
+      const breakerZ = 5;
+      let breakerOpen = false;
+      let emergencyMode = false;
 
       function box(x, y, z, width, height, depth, material) {
         const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
@@ -162,7 +169,29 @@
       box(0, 2, -corridorEnd, 9, 4, 0.3, wall);
       box(0, 2, corridorEnd, 9, 4, 0.3, wall);
 
-      // Камеры и проёмы по обе стороны коридора
+      // Электрощит: корпус, открывающаяся дверца, тумблер и красный индикатор
+      addSolidWall(breakerX, breakerZ, 0.3, 0.9);
+      box(breakerX, 1.65, breakerZ, 0.14, 1.05, 0.8, metal);
+
+      const breakerDoor = box(
+        breakerX + 0.1, 1.65, breakerZ,
+        0.08, 0.95, 0.68,
+        new THREE.MeshStandardMaterial({ color: 0x52605c, metalness: 0.55, roughness: 0.4 })
+      );
+
+      const breakerSwitch = box(
+        breakerX + 0.16, 1.65, breakerZ,
+        0.06, 0.18, 0.18,
+        new THREE.MeshStandardMaterial({ color: 0x303530, roughness: 0.5 })
+      );
+
+      const breakerIndicator = new THREE.MeshStandardMaterial({
+        color: 0x333333,
+        emissive: 0x000000
+      });
+      box(breakerX + 0.16, 1.92, breakerZ, 0.06, 0.12, 0.12, breakerIndicator);
+
+      // Камеры и дверные проёмы по обе стороны коридора
       for (const side of [-1, 1]) {
         for (const z of roomPositions) {
           const z1 = z - 3.25;
@@ -183,49 +212,26 @@
 
           createDoor(side, z);
 
-          // Выключатель на стене рядом с камерой
-          box(side * 4.12, 1.45, z - 2.45, 0.12, 0.28, 0.2, metal);
-          const switchButton = box(side * 4.04, 1.45, z - 2.45, 0.06, 0.12, 0.08, switchOffMaterial);
+          // Выключатель камеры и красный маяк перед её решёткой
+          const switchButton = box(
+            side * 4.04, 1.45, z - 2.45,
+            0.06, 0.12, 0.08, metal
+          );
 
-         // Потолочный красный маяк перед входом в камеру
-const beaconBase = box(side * 4.5, 3.55, z, 0.42, 0.16, 0.42, metal);
+          box(side * 4.5, 3.55, z, 0.42, 0.16, 0.42, metal);
 
-const beaconDome = new THREE.Mesh(
-  new THREE.SphereGeometry(0.2, 12, 8),
-  beaconOnMaterial
-);
-beaconDome.position.set(side * 4.5, 3.34, z);
-scene.add(beaconDome);
+          const beaconDome = new THREE.Mesh(
+            new THREE.SphereGeometry(0.2, 12, 8),
+            new THREE.MeshStandardMaterial({ color: 0x8b1111, emissive: 0x220000 })
+          );
+          beaconDome.position.set(side * 4.5, 3.34, z);
+          scene.add(beaconDome);
 
-const redGlow = new THREE.PointLight(0xff1717, 0, 5);
-redGlow.position.set(side * 4.5, 3.25, z);
-scene.add(redGlow);
+          const redGlow = new THREE.PointLight(0xff1717, 0, 5);
+          redGlow.position.set(side * 4.5, 3.25, z);
+          scene.add(redGlow);
 
-const cellLight = new THREE.PointLight(0xffe6bd, 0.8, 8);
-cellLight.position.set(side * 6.1, 2.8, z);
-scene.add(cellLight);
-
-cells.push({
-  side,
-  z,
-  lightOn: true,
-  switchButton,
-  beaconDome,
-  redGlow,
-  cellLight
-});
-          
-          cells.push({
-            side,
-            z,
-            lightOn: true,
-            switchButton,
-            beaconDome,
-            redGlow,
-            cellLight
-          });
-
-          // Кровать, матрас и окно
+          // Мебель и окно
           box(side * 6.6, 0.42, z + 1.6, 1.8, 0.32, 2.8, metal);
           box(side * 6.6, 0.68, z + 1.6, 1.65, 0.18, 2.6, mattress);
           box(side * 7.68, 2.65, z, 0.08, 0.9, 1.8, windowMaterial);
@@ -236,21 +242,19 @@ cells.push({
         }
       }
 
-      // Потолочные плафоны
+      // Плафоны только в коридоре — дополнительных ламп внутри камер нет
       for (const z of roomPositions) {
         box(0, 3.94, z, 1.35, 0.16, 0.5, metal);
-        box(0, 3.83, z, 1.1, 0.06, 0.34, lampMaterial);
+        const diffuser = box(0, 3.83, z, 1.1, 0.06, 0.34, lampMaterial);
+        corridorLamps.push(diffuser);
       }
 
-      const alarmLight = new THREE.PointLight(0xff0000, 0, 45);
-      alarmLight.position.set(0, 3.4, 0);
-      scene.add(alarmLight);
-
-      function updateDoorCollisions() {
+      function rebuildCollisions() {
         solidWalls.length = 0;
 
         addSolidWall(0, -corridorEnd, 9, 0.3);
         addSolidWall(0, corridorEnd, 9, 0.3);
+        addSolidWall(breakerX, breakerZ, 0.3, 0.9);
 
         for (const side of [-1, 1]) {
           for (const z of roomPositions) {
@@ -271,65 +275,81 @@ cells.push({
         for (const door of doors) {
           if (!door.open) {
             for (const barZ of door.barPositions) {
-              addSolidWall(door.group.position.x, door.group.position.z + barZ, 0.08, 0.08);
+              addSolidWall(
+                door.group.position.x,
+                door.group.position.z + barZ,
+                0.08,
+                0.08
+              );
             }
           }
         }
       }
 
-      updateDoorCollisions();
+      rebuildCollisions();
 
       const keys = {};
+
+      function toggleEmergencyMode() {
+        emergencyMode = !emergencyMode;
+
+        ambientLight.intensity = emergencyMode ? 0.35 : 1.8;
+        sunlight.intensity = emergencyMode ? 0 : 1.1;
+        alarmLight.intensity = emergencyMode ? 2.8 : 0;
+
+        for (const lamp of corridorLamps) {
+          lamp.material = emergencyMode ? redLampMaterial : lampMaterial;
+        }
+
+        breakerSwitch.material.color.setHex(emergencyMode ? 0x9b1717 : 0x303530);
+        breakerIndicator.emissive.setHex(emergencyMode ? 0xff0000 : 0x000000);
+      }
+
       window.addEventListener('keydown', event => {
         keys[event.code] = true;
 
-        // F переключает свет ближайшей камеры
-        if (event.code === 'KeyF' && controls.isLocked && !event.repeat) {
-          let nearestCell = null;
-          let nearestDistance = 2.2;
+        // E открывает щиток поблизости; иначе открывает ближайшую дверь камеры.
+        if (event.code === 'KeyE' && controls.isLocked && !event.repeat) {
+          const nearBreaker = Math.hypot(
+            camera.position.x - breakerX,
+            camera.position.z - breakerZ
+          ) < 2;
 
-          for (const cell of cells) {
-            const distance = Math.hypot(
-              camera.position.x - cell.side * 4.1,
-              camera.position.z - (cell.z - 2.45)
-            );
+          if (nearBreaker) {
+            breakerOpen = !breakerOpen;
+            breakerDoor.rotation.y = breakerOpen ? -0.9 : 0;
+          } else {
+            let nearestDoor = null;
+            let nearestDistance = 2.5;
 
-            if (distance < nearestDistance) {
-              nearestCell = cell;
-              nearestDistance = distance;
+            for (const door of doors) {
+              const distance = Math.hypot(
+                camera.position.x - door.side * 4.5,
+                camera.position.z - door.z
+              );
+
+              if (distance < nearestDistance) {
+                nearestDoor = door;
+                nearestDistance = distance;
+              }
             }
-          }
 
-          if (nearestCell) {
-            nearestCell.lightOn = !nearestCell.lightOn;
-            nearestCell.cellLight.intensity = nearestCell.lightOn ? 0.8 : 0;
-            nearestCell.redGlow.intensity = nearestCell.lightOn ? 0 : 1.2;
-            nearestCell.beaconDome.material = nearestCell.lightOn ? beaconOnMaterial : beaconOffMaterial;
-            nearestCell.switchButton.material = nearestCell.lightOn ? switchOffMaterial : switchOnMaterial;
+            if (nearestDoor) {
+              nearestDoor.open = !nearestDoor.open;
+              nearestDoor.targetZ = nearestDoor.open ? nearestDoor.openZ : nearestDoor.closedZ;
+              rebuildCollisions();
+            }
           }
         }
 
-        // E плавно открывает или закрывает ближайшую дверь
-        if (event.code === 'KeyE' && controls.isLocked && !event.repeat) {
-          let nearestDoor = null;
-          let nearestDistance = 2.5;
+        // F работает только рядом с открытым щитком.
+        if (event.code === 'KeyF' && controls.isLocked && !event.repeat && breakerOpen) {
+          const nearBreaker = Math.hypot(
+            camera.position.x - breakerX,
+            camera.position.z - breakerZ
+          ) < 2;
 
-          for (const door of doors) {
-            const distance = Math.hypot(
-              camera.position.x - door.side * 4.5,
-              camera.position.z - door.z
-            );
-            if (distance < nearestDistance) {
-              nearestDoor = door;
-              nearestDistance = distance;
-            }
-          }
-
-          if (nearestDoor) {
-            nearestDoor.open = !nearestDoor.open;
-            nearestDoor.targetZ = nearestDoor.open ? nearestDoor.openZ : nearestDoor.closedZ;
-            updateDoorCollisions();
-          }
+          if (nearBreaker) toggleEmergencyMode();
         }
       });
 
@@ -380,7 +400,7 @@ cells.push({
           }
         }
 
-        if (doorsMoved) updateDoorCollisions();
+        if (doorsMoved) rebuildCollisions();
         renderer.render(scene, camera);
       }
 
