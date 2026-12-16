@@ -209,6 +209,7 @@
         const delta = Math.min(clock.getDelta(), 0.05);
 
         if (controls.isLocked) {
+          JavaScriptconsole.log('locked:', controls.isLocked, 'W:', keys.KeyW, 'position:', camera.position.toArray());
           const oldX = camera.position.x;
           const oldZ = camera.position.z;
           const speed = 4 * delta;
