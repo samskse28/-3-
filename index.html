@@ -187,10 +187,11 @@
       const guardDoorMinZ = guardDoorZ - guardDoorWidth / 2;
       const guardDoorMaxZ = guardDoorZ + guardDoorWidth / 2;
       const guardDoorX = branchHalfWidth;
-      const guardDoorClosedX = guardDoorX + 0.09;
-      const guardDoorTravelZ = -(guardDoorWidth + 0.2);
-      let guardDoorOpen = false;
-      let guardDoorTargetZ = 0;
+     const guardDoorClosedZ = guardDoorZ;
+const guardDoorOpenZ = guardDoorZ - guardDoorWidth - 0.18;
+let guardDoorOpen = false;
+let guardDoorTargetZ = guardDoorClosedZ;
+let guardDoorCurrentZ = guardDoorClosedZ;
 
       // Настенный щиток.
       const breakerX = -4.08;
