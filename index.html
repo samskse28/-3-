@@ -49,10 +49,78 @@
       color: white;
       pointer-events: none;
     }
+    #mapButton {
+      position: fixed;
+      z-index: 4;
+      top: 14px;
+      right: 14px;
+      padding: 10px 16px;
+      border: 1px solid #89938b;
+      border-radius: 8px;
+      background: #18201de8;
+      color: white;
+      font: inherit;
+      cursor: pointer;
+    }
+    #mapOverlay {
+      display: none;
+      position: fixed;
+      z-index: 5;
+      inset: 0;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      box-sizing: border-box;
+      background: #101713f5;
+    }
+    #mapCard {
+      position: relative;
+      width: min(94vw, 1000px);
+      height: min(90vh, 760px);
+      padding: 18px;
+      box-sizing: border-box;
+      border: 1px solid #66736b;
+      border-radius: 14px;
+      background: #202722;
+      box-shadow: 0 16px 50px #0009;
+    }
+    #mapTitle {
+      margin: 0 50px 12px;
+      color: #eef2ed;
+      text-align: center;
+      font-size: 20px;
+    }
+    #mapCanvas {
+      display: block;
+      width: 100%;
+      height: calc(100% - 66px);
+      border-radius: 8px;
+      background: #d7d9cf;
+    }
+    #mapNote {
+      position: absolute;
+      left: 20px;
+      bottom: 10px;
+      color: #d5ddd6;
+      font-size: 13px;
+    }
+    #mapClose {
+      position: absolute;
+      top: 12px;
+      right: 14px;
+      width: 38px;
+      height: 38px;
+      border: 1px solid #7d8981;
+      border-radius: 8px;
+      background: #303a34;
+      color: white;
+      font-size: 22px;
+      cursor: pointer;
+    }
     #error {
       display: none;
       position: fixed;
-      z-index: 3;
+      z-index: 8;
       left: 10px;
       right: 10px;
       top: 10px;
@@ -77,10 +145,18 @@
     <p>Плоская разметка на земле · 240 × 180 м</p>
     <button id="start">Войти</button>
   </div>
-  <div id="help">WASD — ходить · мышь — смотреть · Shift — быстрее · Esc — освободить курсор</div>
-  <div id="crosshair">+</div>
 <button id="mapButton" type="button">Карта сверху</button>
-<div id="error"></div>
+  <div id="mapOverlay" aria-hidden="true">
+    <div id="mapCard">
+      <h2 id="mapTitle">Карта здания · вид сверху</h2>
+      <button id="mapClose" type="button" aria-label="Закрыть карту">×</button>
+      <canvas id="mapCanvas"></canvas>
+      <div id="mapNote">Север ↑ · кнопка «Карта сверху» или Esc — вернуться</div>
+    </div>
+  </div>
+  <div id="help">WASD — ходить · мышь — смотреть · Shift — быстрее · M — карта · Esc — освободить курсор</div>
+  <div id="crosshair">+</div>
+  <div id="error"></div>
   <script type="module">
     import * as THREE from 'three';
     import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
@@ -102,12 +178,24 @@
 
       const controls = new PointerLockControls(camera, document.body);
       const panel = document.querySelector('#panel');
+      const mapButton = document.querySelector('#mapButton');
+      const mapOverlay = document.querySelector('#mapOverlay');
+      const mapClose = document.querySelector('#mapClose');
+      const mapCanvas = document.querySelector('#mapCanvas');
+      const mapContext = mapCanvas.getContext('2d');
+
+      let mapOpen = false;
+      let resumeGameAfterMap = false;
 
       document.querySelector('#start').addEventListener('click', () => {
         if (!controls.isLocked) controls.lock();
       });
-      controls.addEventListener('lock', () => panel.style.display = 'none');
-      controls.addEventListener('unlock', () => panel.style.display = 'block');
+      controls.addEventListener('lock', () => {
+        panel.style.display = 'none';
+      });
+      controls.addEventListener('unlock', () => {
+        if (!mapOpen) panel.style.display = 'block';
+      });
 
       scene.add(new THREE.HemisphereLight(0xdce5df, 0x4d504a, 1.6));
 
@@ -165,19 +253,19 @@
       }
 
       function label(text, x, z, color = 0xf3f2e9, size = 2.2) {
-        const canvas = document.createElement('canvas');
-        const context = canvas.getContext('2d');
-        canvas.width = 512;
-        canvas.height = 128;
+        const labelCanvas = document.createElement('canvas');
+        const context = labelCanvas.getContext('2d');
+        labelCanvas.width = 512;
+        labelCanvas.height = 128;
 
-        context.clearRect(0, 0, canvas.width, canvas.height);
+        context.clearRect(0, 0, labelCanvas.width, labelCanvas.height);
         context.fillStyle = `#${color.toString(16).padStart(6, '0')}`;
         context.font = 'bold 48px system-ui, sans-serif';
         context.textAlign = 'center';
         context.textBaseline = 'middle';
-        context.fillText(text, canvas.width / 2, canvas.height / 2);
+        context.fillText(text, labelCanvas.width / 2, labelCanvas.height / 2);
 
-        const texture = new THREE.CanvasTexture(canvas);
+        const texture = new THREE.CanvasTexture(labelCanvas);
         texture.colorSpace = THREE.SRGBColorSpace;
 
         const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -191,10 +279,10 @@
         return sprite;
       }
 
-      // Контур общего корпуса и основные цветные зоны.
-      flatRect(0, 0, 120, 90, 0x414742, 0.0);
+      // Земная разметка текущей планировки.
+      flatRect(0, 0, 120, 90, 0x414742, 0);
 
-      // Центральные прямые коридоры: главный с юга на север и поперечные.
+      // Центральные прямые коридоры.
       flatRect(0, 0, 12, 90, floorColors.hall, 0.03);
       for (const z of [-28, 0, 28]) {
         flatRect(0, z, 120, 8, floorColors.hall, 0.04);
@@ -207,7 +295,7 @@
       label('ВХОДНОЙ БЛОК', 0, -59, 0x18242b, 2.1);
       label('Вход и контроль', 0, -66, 0x18242b, 1.4);
 
-      // Жилые блоки слева и справа от оси.
+      // Жилые блоки.
       flatRect(-36, -18, 44, 20, floorColors.housing, 0.05);
       lineRect(-36, -18, 44, 20);
       label('ЖИЛОЙ БЛОК B', -36, -18, 0x292617, 1.8);
@@ -220,7 +308,7 @@
       lineRect(36, -18, 44, 20);
       label('ЖИЛОЙ БЛОК C', 36, -18, 0x292617, 1.8);
 
-      // Охрана и два поста справа от центральной оси.
+      // Охрана и посты.
       flatRect(23, 16, 28, 22, floorColors.security, 0.055);
       lineRect(23, 16, 28, 22);
       label('ОХРАНА', 23, 17, 0x2d1717, 1.8);
@@ -233,7 +321,7 @@
       lineRect(45, 10, 12, 8);
       label('ПОСТ', 45, 10, 0x2d1717, 1.1);
 
-      // Служебная полоса по северной стороне.
+      // Служебные зоны и двор.
       flatRect(-43, 58, 34, 18, floorColors.service, 0.05);
       lineRect(-43, 58, 34, 18);
       label('СЛУЖЕБНЫЕ', -43, 58, 0x172218, 1.6);
@@ -242,29 +330,142 @@
       lineRect(43, 58, 34, 18);
       label('СТОЛОВАЯ · КУХНЯ', 43, 58, 0x172218, 1.35);
 
-      // Прогулочный двор сверху.
       flatRect(0, 95, 44, 30, floorColors.yard, 0.05);
       lineRect(0, 95, 44, 30);
       label('ПРОГУЛОЧНЫЙ ДВОР', 0, 95, 0x24182c, 1.8);
 
-      // Обозначение сторон света на земле.
-      label('СЕВЕР ↑', 0, 112, 0xf4f3ea, 1.25);
-      label('ЮГ ↓', 0, -77, 0xf4f3ea, 1.25);
-      label('ЗАПАД ←', -69, 0, 0xf4f3ea, 1.15);
-      label('ВОСТОК →', 69, 0, 0xf4f3ea, 1.15);
-
-      // Угловые метки участка.
+      // Углы подписаны на самой разметке.
       label('СЗ', -58, 43, 0xf4f3ea, 1.15);
       label('СВ', 58, 43, 0xf4f3ea, 1.15);
       label('ЮЗ', -58, -43, 0xf4f3ea, 1.15);
       label('ЮВ', 58, -43, 0xf4f3ea, 1.15);
 
       const keys = {};
+
+      function openMap() {
+        if (mapOpen) {
+          closeMap();
+          return;
+        }
+
+        resumeGameAfterMap = controls.isLocked;
+        if (controls.isLocked) controls.unlock();
+
+        mapOpen = true;
+        mapOverlay.style.display = 'flex';
+        mapOverlay.setAttribute('aria-hidden', 'false');
+        drawMap();
+      }
+
+      function closeMap() {
+        if (!mapOpen) return;
+
+        mapOpen = false;
+        mapOverlay.style.display = 'none';
+        mapOverlay.setAttribute('aria-hidden', 'true');
+
+        if (resumeGameAfterMap) controls.lock();
+      }
+
+      function drawMap() {
+        const rect = mapCanvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        mapCanvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        mapCanvas.height = Math.max(1, Math.floor(rect.height * dpr));
+
+        const ctx = mapCanvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, rect.width, rect.height);
+
+        const paddingX = 64;
+        const paddingY = 44;
+        const scale = Math.min(
+          (rect.width - paddingX * 2) / 120,
+          (rect.height - paddingY * 2) / 180
+        );
+
+        const mapW = 120 * scale;
+        const mapH = 180 * scale;
+        const left = (rect.width - mapW) / 2;
+        const top = (rect.height - mapH) / 2;
+
+        const px = x => left + (x + 60) * scale;
+        const py = z => top + (90 - z) * scale;
+
+        ctx.fillStyle = '#d7d9cf';
+        ctx.fillRect(left, top, mapW, mapH);
+
+        // Основной и поперечные коридоры с севером сверху.
+        ctx.fillStyle = '#aeb7ad';
+        ctx.fillRect(px(-6), py(45), 12 * scale, 90 * scale);
+
+        for (const z of [-28, 0, 28]) {
+          ctx.fillRect(px(-60), py(z + 4), 120 * scale, 8 * scale);
+        }
+        ctx.fillRect(px(-6), py(70), 12 * scale, 24 * scale);
+
+        function mapRect(x, z, w, d, color) {
+          ctx.fillStyle = color;
+          ctx.fillRect(px(x - w / 2), py(z + d / 2), w * scale, d * scale);
+        }
+
+        mapRect(0, -62, 44, 24, '#8db6d2');
+        mapRect(-36, -18, 44, 20, '#d7c86d');
+        mapRect(-36, 18, 44, 20, '#d7c86d');
+        mapRect(36, -18, 44, 20, '#d7c86d');
+        mapRect(23, 16, 28, 22, '#d88e88');
+        mapRect(45, 22, 12, 8, '#d88e88');
+        mapRect(45, 10, 12, 8, '#d88e88');
+        mapRect(-43, 58, 34, 18, '#9fbd8b');
+        mapRect(43, 58, 34, 18, '#9fbd8b');
+        mapRect(0, 95, 44, 30, '#b99acb');
+
+        ctx.strokeStyle = '#303a36';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(left, top, mapW, mapH);
+
+        ctx.fillStyle = '#17201c';
+        ctx.font = 'bold 14px system-ui, sans-serif';
+        ctx.textBaseline = 'middle';
+        ctx.textAlign = 'left';
+        ctx.fillText('СЗ', left - 28, top);
+        ctx.textAlign = 'right';
+        ctx.fillText('СВ', left + mapW + 28, top);
+        ctx.textAlign = 'left';
+        ctx.fillText('ЮЗ', left - 28, top + mapH);
+        ctx.textAlign = 'right';
+        ctx.fillText('ЮВ', left + mapW + 28, top + mapH);
+
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.font = 'bold 16px system-ui, sans-serif';
+        ctx.fillText('N ↑', left + mapW / 2, top - 8);
+      }
+
+      mapButton.addEventListener('click', openMap);
+      mapClose.addEventListener('click', closeMap);
+
       window.addEventListener('keydown', event => {
+        if (event.code === 'KeyM') {
+          openMap();
+          return;
+        }
+        if (event.code === 'Escape' && mapOpen) {
+          closeMap();
+          return;
+        }
         keys[event.code] = true;
       });
+
       window.addEventListener('keyup', event => {
         keys[event.code] = false;
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = innerWidth / innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(innerWidth, innerHeight);
+        if (mapOpen) drawMap();
       });
 
       const clock = new THREE.Clock();
@@ -290,12 +491,6 @@
       }
 
       animate();
-
-      window.addEventListener('resize', () => {
-        camera.aspect = innerWidth / innerHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(innerWidth, innerHeight);
-      });
     } catch (error) {
       errorBox.style.display = 'block';
       errorBox.textContent = 'Ошибка запуска: ' + error.message;
