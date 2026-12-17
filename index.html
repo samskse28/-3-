@@ -373,7 +373,7 @@ let guardDoorCurrentZ = guardDoorClosedZ;
 
       // Раздвижная дверь расположена в плоскости правой стены.
       const guardDoorGroup = new THREE.Group();
-      guardDoorGroup.position.set(guardDoorClosedX, 0, guardDoorZ);
+      guardDoorGroup.position.set(guardDoorX + 0.09, 0, guardDoorClosedZ);
       scene.add(guardDoorGroup);
 
       const guardDoorMaterial = new THREE.MeshStandardMaterial({
