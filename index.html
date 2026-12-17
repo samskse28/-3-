@@ -49,10 +49,76 @@
       color: white;
       pointer-events: none;
     }
+    #mapButton {
+      position: fixed;
+      z-index: 4;
+      top: 14px;
+      right: 14px;
+      padding: 10px 16px;
+      border: 1px solid #89938b;
+      border-radius: 8px;
+      background: #18201de8;
+      color: white;
+      font: inherit;
+      cursor: pointer;
+    }
+    #mapOverlay {
+      display: none;
+      position: fixed;
+      z-index: 5;
+      inset: 0;
+      background: #111820f2;
+      color: #eef2ed;
+      align-items: center;
+      justify-content: center;
+    }
+    #mapCard {
+      position: relative;
+      width: min(94vw, 900px);
+      height: min(88vh, 720px);
+      border: 1px solid #66736b;
+      border-radius: 14px;
+      background: #202722;
+      box-shadow: 0 16px 50px #0009;
+      padding: 20px;
+      box-sizing: border-box;
+    }
+    #mapTitle {
+      margin: 0 0 12px;
+      text-align: center;
+      font-size: 20px;
+    }
+    #mapCanvas {
+      display: block;
+      width: 100%;
+      height: calc(100% - 72px);
+      border-radius: 8px;
+      background: #d7d9cf;
+    }
+    #mapNote {
+      position: absolute;
+      left: 22px;
+      bottom: 18px;
+      font-size: 13px;
+      color: #d5ddd6;
+    }
+    #mapClose {
+      position: absolute;
+      top: 14px;
+      right: 16px;
+      width: 38px;
+      height: 38px;
+      border: 1px solid #7d8981;
+      border-radius: 8px;
+      background: #303a34;
+      color: white;
+      font-size: 22px;
+      cursor: pointer;
+    }
     #error {
       display: none;
       position: fixed;
-      z-index: 3;
+      z-index: 8;
       left: 10px;
       right: 10px;
       top: 10px;
@@ -77,7 +143,16 @@
     <p>Один ровный пол и прямые коридоры</p>
     <button id="start">Войти</button>
   </div>
-  <div id="help">WASD — ходить · мышь — смотреть · Shift — быстрее · Esc — освободить курсор</div>
+<button id="mapButton" type="button">Карта</button>
+  <div id="mapOverlay" aria-hidden="true">
+    <div id="mapCard">
+      <h2 id="mapTitle">Карта здания · вид сверху</h2>
+      <button id="mapClose" type="button" aria-label="Закрыть карту">×</button>
+      <canvas id="mapCanvas"></canvas>
+      <div id="mapNote">Север ↑ · M или Esc — закрыть карту</div>
+    </div>
+  </div>
+  <div id="help">WASD — ходить · мышь — смотреть · Shift — быстрее · M — карта · Esc — освободить курсор</div>
   <div id="crosshair">+</div>
   <div id="error"></div>
   <script type="module">
@@ -101,12 +176,24 @@
 
       const controls = new PointerLockControls(camera, document.body);
       const panel = document.querySelector('#panel');
+      const mapOverlay = document.querySelector('#mapOverlay');
+      const mapButton = document.querySelector('#mapButton');
+      const mapClose = document.querySelector('#mapClose');
+      const mapCanvas = document.querySelector('#mapCanvas');
+      const mapContext = mapCanvas.getContext('2d');
+
+      let mapOpen = false;
+      let resumeGameAfterMap = false;
 
       document.querySelector('#start').addEventListener('click', () => {
         if (!controls.isLocked) controls.lock();
       });
-      controls.addEventListener('lock', () => panel.style.display = 'none');
-      controls.addEventListener('unlock', () => panel.style.display = 'block');
+      controls.addEventListener('lock', () => {
+        panel.style.display = 'none';
+      });
+      controls.addEventListener('unlock', () => {
+        if (!mapOpen) panel.style.display = 'block';
+      });
 
       scene.add(new THREE.HemisphereLight(0xc8d0d2, 0x353330, 1.35));
 
@@ -130,8 +217,15 @@
       const wallHeight = 4;
       const wallThickness = 0.6;
       const solidWalls = [];
+      const mapWalls = [];
 
-      // Единый пол, чтобы не было перекрывающихся больших плит.
+      // План по координатам: запад -X, восток +X, юг -Z, север +Z.
+      const buildingWidth = 120;
+      const buildingDepth = 90;
+      const halfWidth = buildingWidth / 2;
+      const halfDepth = buildingDepth / 2;
+
+      // Единый пол, без перекрывающихся плит.
       const ground = new THREE.Mesh(
         new THREE.PlaneGeometry(240, 180),
         groundMaterial
@@ -158,12 +252,15 @@
         mesh.position.set(x, wallHeight / 2, z);
         scene.add(mesh);
 
-        solidWalls.push({
+        const bounds = {
           minX: x - width / 2,
           maxX: x + width / 2,
           minZ: z - depth / 2,
           maxZ: z + depth / 2
-        });
+        };
+
+        solidWalls.push(bounds);
+        mapWalls.push(bounds);
       }
 
       function addHorizontalWall(x1, x2, z, openingCenter = null, openingWidth = 0) {
@@ -175,8 +272,12 @@
         const leftEnd = openingCenter - openingWidth / 2;
         const rightStart = openingCenter + openingWidth / 2;
 
-        if (leftEnd > x1) addWall((x1 + leftEnd) / 2, z, leftEnd - x1, wallThickness);
-        if (rightStart < x2) addWall((rightStart + x2) / 2, z, x2 - rightStart, wallThickness);
+        if (leftEnd > x1) {
+          addWall((x1 + leftEnd) / 2, z, leftEnd - x1, wallThickness);
+        }
+        if (rightStart < x2) {
+          addWall((rightStart + x2) / 2, z, x2 - rightStart, wallThickness);
+        }
       }
 
       function addVerticalWall(z1, z2, x, openingCenter = null, openingWidth = 0) {
@@ -188,46 +289,212 @@
         const lowerEnd = openingCenter - openingWidth / 2;
         const upperStart = openingCenter + openingWidth / 2;
 
-        if (lowerEnd > z1) addWall(x, (z1 + lowerEnd) / 2, wallThickness, lowerEnd - z1);
-        if (upperStart < z2) addWall(x, (upperStart + z2) / 2, wallThickness, z2 - upperStart);
+        if (lowerEnd > z1) {
+          addWall(x, (z1 + lowerEnd) / 2, wallThickness, lowerEnd - z1);
+        }
+        if (upperStart < z2) {
+          addWall(x, (upperStart + z2) / 2, wallThickness, z2 - upperStart);
+        }
       }
 
-      // Контур здания: 120 × 90 м, входной проём снизу.
-      const outerX = 120;
-      const outerZ = 90;
-      const halfX = outerX / 2;
-      const halfZ = outerZ / 2;
+      // Внешний контур с центральным входным проёмом на юге.
+      const entranceWidth = 8;
+      addVerticalWall(-halfDepth, halfDepth, -halfWidth);
+      addVerticalWall(-halfDepth, halfDepth, halfWidth);
+      addHorizontalWall(-halfWidth, halfWidth, halfDepth);
+      addHorizontalWall(-halfWidth, halfWidth, -halfDepth, 0, entranceWidth);
 
-      addVerticalWall(-halfZ, halfZ, -halfX);
-      addVerticalWall(-halfZ, halfZ, halfX);
-      addHorizontalWall(-halfX, halfX, halfZ);
-      addHorizontalWall(-halfX, halfX, -halfZ, 0, 8);
-
-      // Центральный продольный коридор, прямая ось север—юг.
+      // Центральная ось — одна прямая линия с юга на север.
       const mainHallWidth = 12;
       const mainHalf = mainHallWidth / 2;
-      addFloorStrip(0, 0, mainHallWidth, outerZ);
-      addVerticalWall(-halfZ, halfZ, -mainHalf);
-      addVerticalWall(-halfZ, halfZ, mainHalf);
+      addFloorStrip(0, 0, mainHallWidth, buildingDepth);
+      addVerticalWall(-halfDepth, halfDepth, -mainHalf);
+      addVerticalWall(-halfDepth, halfDepth, mainHalf);
 
-      // Три прямых поперечных коридора: южный, центральный, северный.
-      const crossDepth = 8;
-      const crossZ = [-28, 0, 28];
-      for (const z of crossZ) {
-        addFloorStrip(0, z, outerX - 2 * wallThickness, crossDepth);
+      // Три прямых поперечных коридора: южный, центральный и северный.
+      const crossHallDepth = 8;
+      const crossHallCentersZ = [-28, 0, 28];
+
+      for (const z of crossHallCentersZ) {
+        addFloorStrip(0, z, buildingWidth - 2 * wallThickness, crossHallDepth);
       }
 
-      // Короткий прямой проход от оси к верхней служебной зоне.
+      // Прямые продолжения поперечных проходов от центральной оси к крыльям.
+      const wingCorridorWidth = 8;
+      const wingRanges = [
+        [-halfWidth + wallThickness, -mainHalf - wallThickness],
+        [mainHalf + wallThickness, halfWidth - wallThickness]
+      ];
+
+      for (const [x1, x2] of wingRanges) {
+        const centerX = (x1 + x2) / 2;
+        const width = x2 - x1;
+
+        for (const z of crossHallCentersZ) {
+          addFloorStrip(centerX, z, width, crossHallDepth);
+        }
+      }
+
+      // Верхний служебный проход — прямая часть плана, без комнатных деталей.
       addFloorStrip(0, 58, mainHallWidth, 24);
 
-      // Ограничиваем движение границами пола.
+      // Лёгкая 2D-схема карты: рисуем только контур и прямые коридоры.
+      function drawMap() {
+        const rect = mapCanvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const width = Math.max(1, Math.floor(rect.width * dpr));
+        const height = Math.max(1, Math.floor(rect.height * dpr));
+
+        if (mapCanvas.width !== width || mapCanvas.height !== height) {
+          mapCanvas.width = width;
+          mapCanvas.height = height;
+        }
+
+        const ctx = mapContext;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, rect.width, rect.height);
+
+        const padX = 64;
+        const padY = 44;
+        const scale = Math.min(
+          (rect.width - padX * 2) / buildingWidth,
+          (rect.height - padY * 2) / buildingDepth
+        );
+
+        const mapW = buildingWidth * scale;
+        const mapH = buildingDepth * scale;
+        const left = (rect.width - mapW) / 2;
+        const top = (rect.height - mapH) / 2;
+
+        const sx = x => left + (x + halfWidth) * scale;
+        const sz = z => top + (halfDepth - z) * scale;
+
+        ctx.fillStyle = '#d7d9cf';
+        ctx.fillRect(left, top, mapW, mapH);
+
+        // Основная ось.
+        ctx.fillStyle = '#aeb7ad';
+        ctx.fillRect(
+          sx(-mainHalf),
+          sz(halfDepth),
+          mainHallWidth * scale,
+          buildingDepth * scale
+        );
+
+        // Поперечные коридоры непрерывно идут от стены до стены.
+        for (const z of crossHallCentersZ) {
+          ctx.fillRect(
+            sx(-halfWidth),
+            sz(z + crossHallDepth / 2),
+            buildingWidth * scale,
+            crossHallDepth * scale
+          );
+        }
+
+        // Верхний прямой переход к будущей служебной зоне.
+        ctx.fillRect(
+          sx(-mainHalf),
+          sz(70),
+          mainHallWidth * scale,
+          24 * scale
+        );
+
+        // Входной проём в южной стене.
+        ctx.fillStyle = '#f2f1e8';
+        ctx.fillRect(
+          sx(-entranceWidth / 2),
+          sz(-halfDepth) - 2,
+          entranceWidth * scale,
+          5
+        );
+
+        // Контур здания.
+        ctx.strokeStyle = '#303a36';
+        ctx.lineWidth = 5;
+        ctx.strokeRect(left, top, mapW, mapH);
+
+        // Внутренние границы центральной оси.
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(sx(-mainHalf), sz(halfDepth));
+        ctx.lineTo(sx(-mainHalf), sz(-halfDepth));
+        ctx.moveTo(sx(mainHalf), sz(halfDepth));
+        ctx.lineTo(sx(mainHalf), sz(-halfDepth));
+        ctx.stroke();
+
+        // Углы карты.
+        ctx.fillStyle = '#17201c';
+        ctx.font = 'bold 14px system-ui, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('СЗ', left - 28, top);
+        ctx.textAlign = 'right';
+        ctx.fillText('СВ', left + mapW + 28, top);
+        ctx.textAlign = 'left';
+        ctx.fillText('ЮЗ', left - 28, top + mapH);
+        ctx.textAlign = 'right';
+        ctx.fillText('ЮВ', left + mapW + 28, top + mapH);
+
+        // Северный указатель.
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.font = 'bold 16px system-ui, sans-serif';
+        ctx.fillText('N ↑', left + mapW / 2, top - 8);
+      }
+
+      function openMap() {
+        if (mapOpen) return;
+
+        resumeGameAfterMap = controls.isLocked;
+        if (controls.isLocked) controls.unlock();
+
+        mapOpen = true;
+        mapOverlay.style.display = 'flex';
+        mapOverlay.setAttribute('aria-hidden', 'false');
+        drawMap();
+      }
+
+      function closeMap() {
+        if (!mapOpen) return;
+
+        mapOpen = false;
+        mapOverlay.style.display = 'none';
+        mapOverlay.setAttribute('aria-hidden', 'true');
+
+        if (resumeGameAfterMap) {
+          controls.lock();
+        }
+      }
+
+      mapButton.addEventListener('click', () => {
+        if (mapOpen) closeMap();
+        else openMap();
+      });
+      mapClose.addEventListener('click', closeMap);
+      window.addEventListener('resize', () => {
+        if (mapOpen) drawMap();
+      });
+
       const keys = {};
       window.addEventListener('keydown', event => {
+        if (event.code === 'KeyM') {
+          if (mapOpen) closeMap();
+          else openMap();
+          return;
+        }
+
+        if (event.code === 'Escape' && mapOpen) {
+          closeMap();
+          return;
+        }
+
         keys[event.code] = true;
       });
       window.addEventListener('keyup', event => {
         keys[event.code] = false;
       });
+
+      const clock = new THREE.Clock();
 
       function isBlocked(x, z) {
         const radius = 0.35;
@@ -240,8 +507,6 @@
           return dx * dx + dz * dz < radius * radius;
         });
       }
-
-      const clock = new THREE.Clock();
 
       function animate() {
         requestAnimationFrame(animate);
