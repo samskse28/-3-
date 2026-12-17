@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Тюрьма — прямой каркас</title>
+  <title>Тюрьма — план на земле</title>
   <style>
     html, body {
       margin: 0;
@@ -49,76 +49,10 @@
       color: white;
       pointer-events: none;
     }
-    #mapButton {
-      position: fixed;
-      z-index: 4;
-      top: 14px;
-      right: 14px;
-      padding: 10px 16px;
-      border: 1px solid #89938b;
-      border-radius: 8px;
-      background: #18201de8;
-      color: white;
-      font: inherit;
-      cursor: pointer;
-    }
-    #mapOverlay {
-      display: none;
-      position: fixed;
-      z-index: 5;
-      inset: 0;
-      background: #111820f2;
-      color: #eef2ed;
-      align-items: center;
-      justify-content: center;
-    }
-    #mapCard {
-      position: relative;
-      width: min(94vw, 900px);
-      height: min(88vh, 720px);
-      border: 1px solid #66736b;
-      border-radius: 14px;
-      background: #202722;
-      box-shadow: 0 16px 50px #0009;
-      padding: 20px;
-      box-sizing: border-box;
-    }
-    #mapTitle {
-      margin: 0 0 12px;
-      text-align: center;
-      font-size: 20px;
-    }
-    #mapCanvas {
-      display: block;
-      width: 100%;
-      height: calc(100% - 72px);
-      border-radius: 8px;
-      background: #d7d9cf;
-    }
-    #mapNote {
-      position: absolute;
-      left: 22px;
-      bottom: 18px;
-      font-size: 13px;
-      color: #d5ddd6;
-    }
-    #mapClose {
-      position: absolute;
-      top: 14px;
-      right: 16px;
-      width: 38px;
-      height: 38px;
-      border: 1px solid #7d8981;
-      border-radius: 8px;
-      background: #303a34;
-      color: white;
-      font-size: 22px;
-      cursor: pointer;
-    }
     #error {
       display: none;
       position: fixed;
-      z-index: 8;
+      z-index: 3;
       left: 10px;
       right: 10px;
       top: 10px;
@@ -139,20 +73,11 @@
 </head>
 <body>
   <div id="panel">
-    <h2>Тюрьма — каркас</h2>
-    <p>Один ровный пол и прямые коридоры</p>
+    <h2>План тюрьмы</h2>
+    <p>Плоская разметка на земле · 240 × 180 м</p>
     <button id="start">Войти</button>
   </div>
-<button id="mapButton" type="button">Карта</button>
-  <div id="mapOverlay" aria-hidden="true">
-    <div id="mapCard">
-      <h2 id="mapTitle">Карта здания · вид сверху</h2>
-      <button id="mapClose" type="button" aria-label="Закрыть карту">×</button>
-      <canvas id="mapCanvas"></canvas>
-      <div id="mapNote">Север ↑ · M или Esc — закрыть карту</div>
-    </div>
-  </div>
-  <div id="help">WASD — ходить · мышь — смотреть · Shift — быстрее · M — карта · Esc — освободить курсор</div>
+  <div id="help">WASD — ходить · мышь — смотреть · Shift — быстрее · Esc — освободить курсор</div>
   <div id="crosshair">+</div>
   <div id="error"></div>
   <script type="module">
@@ -164,10 +89,10 @@
     try {
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x171b1e);
-      scene.fog = new THREE.Fog(0x171b1e, 55, 230);
+      scene.fog = new THREE.Fog(0x171b1e, 80, 260);
 
-      const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 500);
-      camera.position.set(0, 1.65, -62);
+      const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 500);
+      camera.position.set(0, 1.65, -75);
 
       const renderer = new THREE.WebGLRenderer({ antialias: true });
       renderer.setSize(innerWidth, innerHeight);
@@ -176,318 +101,165 @@
 
       const controls = new PointerLockControls(camera, document.body);
       const panel = document.querySelector('#panel');
-      const mapOverlay = document.querySelector('#mapOverlay');
-      const mapButton = document.querySelector('#mapButton');
-      const mapClose = document.querySelector('#mapClose');
-      const mapCanvas = document.querySelector('#mapCanvas');
-      const mapContext = mapCanvas.getContext('2d');
-
-      let mapOpen = false;
-      let resumeGameAfterMap = false;
 
       document.querySelector('#start').addEventListener('click', () => {
         if (!controls.isLocked) controls.lock();
       });
-      controls.addEventListener('lock', () => {
-        panel.style.display = 'none';
-      });
-      controls.addEventListener('unlock', () => {
-        if (!mapOpen) panel.style.display = 'block';
-      });
+      controls.addEventListener('lock', () => panel.style.display = 'none');
+      controls.addEventListener('unlock', () => panel.style.display = 'block');
 
-      scene.add(new THREE.HemisphereLight(0xc8d0d2, 0x353330, 1.35));
+      scene.add(new THREE.HemisphereLight(0xdce5df, 0x4d504a, 1.6));
 
-      const sunlight = new THREE.DirectionalLight(0xffe6c6, 0.5);
-      sunlight.position.set(-80, 120, 45);
+      const sunlight = new THREE.DirectionalLight(0xfff0d7, 0.75);
+      sunlight.position.set(-50, 100, -30);
       scene.add(sunlight);
 
       const groundMaterial = new THREE.MeshStandardMaterial({
-        color: 0x414542,
+        color: 0x393e3a,
         roughness: 1
       });
-      const hallwayMaterial = new THREE.MeshStandardMaterial({
-        color: 0x4b504c,
-        roughness: 1
-      });
-      const wallMaterial = new THREE.MeshStandardMaterial({
-        color: 0x747873,
-        roughness: 0.94
-      });
 
-      const wallHeight = 4;
-      const wallThickness = 0.6;
-      const solidWalls = [];
-      const mapWalls = [];
-
-      // План по координатам: запад -X, восток +X, юг -Z, север +Z.
-      const buildingWidth = 120;
-      const buildingDepth = 90;
-      const halfWidth = buildingWidth / 2;
-      const halfDepth = buildingDepth / 2;
-
-      // Единый пол, без перекрывающихся плит.
       const ground = new THREE.Mesh(
-        new THREE.PlaneGeometry(240, 180),
+        new THREE.PlaneGeometry(260, 200),
         groundMaterial
       );
       ground.rotation.x = -Math.PI / 2;
-      ground.position.set(0, 0, 0);
+      ground.position.y = -0.08;
       scene.add(ground);
 
-      function addFloorStrip(x, z, width, depth) {
+      const grid = new THREE.GridHelper(240, 24, 0x60675f, 0x4b514a);
+      grid.position.y = -0.065;
+      scene.add(grid);
+
+      const floorColors = {
+        outline: 0x232925,
+        hall: 0xb9c0b5,
+        entrance: 0x8db6d2,
+        housing: 0xd7c86d,
+        security: 0xd88e88,
+        service: 0x9fbd8b,
+        yard: 0xb99acb
+      };
+
+      function flatRect(x, z, width, depth, color, y = 0.015) {
         const mesh = new THREE.Mesh(
           new THREE.PlaneGeometry(width, depth),
-          hallwayMaterial
+          new THREE.MeshStandardMaterial({
+            color,
+            roughness: 1,
+            side: THREE.DoubleSide
+          })
         );
         mesh.rotation.x = -Math.PI / 2;
-        mesh.position.set(x, 0.012, z);
+        mesh.position.set(x, y, z);
         scene.add(mesh);
+        return mesh;
       }
 
-      function addWall(x, z, width, depth) {
-        const mesh = new THREE.Mesh(
-          new THREE.BoxGeometry(width, wallHeight, depth),
-          wallMaterial
-        );
-        mesh.position.set(x, wallHeight / 2, z);
-        scene.add(mesh);
-
-        const bounds = {
-          minX: x - width / 2,
-          maxX: x + width / 2,
-          minZ: z - depth / 2,
-          maxZ: z + depth / 2
-        };
-
-        solidWalls.push(bounds);
-        mapWalls.push(bounds);
+      function lineRect(x, z, width, depth, thickness = 0.35, color = floorColors.outline) {
+        flatRect(x, z - depth / 2 + thickness / 2, width, thickness, color, 0.045);
+        flatRect(x, z + depth / 2 - thickness / 2, width, thickness, color, 0.045);
+        flatRect(x - width / 2 + thickness / 2, z, thickness, depth, color, 0.045);
+        flatRect(x + width / 2 - thickness / 2, z, thickness, depth, color, 0.045);
       }
 
-      function addHorizontalWall(x1, x2, z, openingCenter = null, openingWidth = 0) {
-        if (openingCenter === null || openingWidth <= 0) {
-          addWall((x1 + x2) / 2, z, x2 - x1, wallThickness);
-          return;
-        }
+      function label(text, x, z, color = 0xf3f2e9, size = 2.2) {
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d');
+        canvas.width = 512;
+        canvas.height = 128;
 
-        const leftEnd = openingCenter - openingWidth / 2;
-        const rightStart = openingCenter + openingWidth / 2;
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        context.fillStyle = `#${color.toString(16).padStart(6, '0')}`;
+        context.font = 'bold 48px system-ui, sans-serif';
+        context.textAlign = 'center';
+        context.textBaseline = 'middle';
+        context.fillText(text, canvas.width / 2, canvas.height / 2);
 
-        if (leftEnd > x1) {
-          addWall((x1 + leftEnd) / 2, z, leftEnd - x1, wallThickness);
-        }
-        if (rightStart < x2) {
-          addWall((rightStart + x2) / 2, z, x2 - rightStart, wallThickness);
-        }
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.colorSpace = THREE.SRGBColorSpace;
+
+        const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: texture,
+          transparent: true,
+          depthTest: false
+        }));
+        sprite.position.set(x, 0.12, z);
+        sprite.scale.set(size * 2.8, size * 0.7, 1);
+        scene.add(sprite);
+        return sprite;
       }
 
-      function addVerticalWall(z1, z2, x, openingCenter = null, openingWidth = 0) {
-        if (openingCenter === null || openingWidth <= 0) {
-          addWall(x, (z1 + z2) / 2, wallThickness, z2 - z1);
-          return;
-        }
+      // Контур общего корпуса и основные цветные зоны.
+      flatRect(0, 0, 120, 90, 0x414742, 0.0);
 
-        const lowerEnd = openingCenter - openingWidth / 2;
-        const upperStart = openingCenter + openingWidth / 2;
-
-        if (lowerEnd > z1) {
-          addWall(x, (z1 + lowerEnd) / 2, wallThickness, lowerEnd - z1);
-        }
-        if (upperStart < z2) {
-          addWall(x, (upperStart + z2) / 2, wallThickness, z2 - upperStart);
-        }
+      // Центральные прямые коридоры: главный с юга на север и поперечные.
+      flatRect(0, 0, 12, 90, floorColors.hall, 0.03);
+      for (const z of [-28, 0, 28]) {
+        flatRect(0, z, 120, 8, floorColors.hall, 0.04);
       }
+      flatRect(0, 56, 12, 24, floorColors.hall, 0.04);
 
-      // Внешний контур с центральным входным проёмом на юге.
-      const entranceWidth = 8;
-      addVerticalWall(-halfDepth, halfDepth, -halfWidth);
-      addVerticalWall(-halfDepth, halfDepth, halfWidth);
-      addHorizontalWall(-halfWidth, halfWidth, halfDepth);
-      addHorizontalWall(-halfWidth, halfWidth, -halfDepth, 0, entranceWidth);
+      // Входной блок снизу.
+      flatRect(0, -62, 44, 24, floorColors.entrance, 0.05);
+      lineRect(0, -62, 44, 24);
+      label('ВХОДНОЙ БЛОК', 0, -59, 0x18242b, 2.1);
+      label('Вход и контроль', 0, -66, 0x18242b, 1.4);
 
-      // Центральная ось — одна прямая линия с юга на север.
-      const mainHallWidth = 12;
-      const mainHalf = mainHallWidth / 2;
-      addFloorStrip(0, 0, mainHallWidth, buildingDepth);
-      addVerticalWall(-halfDepth, halfDepth, -mainHalf);
-      addVerticalWall(-halfDepth, halfDepth, mainHalf);
+      // Жилые блоки слева и справа от оси.
+      flatRect(-36, -18, 44, 20, floorColors.housing, 0.05);
+      lineRect(-36, -18, 44, 20);
+      label('ЖИЛОЙ БЛОК B', -36, -18, 0x292617, 1.8);
 
-      // Три прямых поперечных коридора: южный, центральный и северный.
-      const crossHallDepth = 8;
-      const crossHallCentersZ = [-28, 0, 28];
+      flatRect(-36, 18, 44, 20, floorColors.housing, 0.05);
+      lineRect(-36, 18, 44, 20);
+      label('ЖИЛОЙ БЛОК A', -36, 18, 0x292617, 1.8);
 
-      for (const z of crossHallCentersZ) {
-        addFloorStrip(0, z, buildingWidth - 2 * wallThickness, crossHallDepth);
-      }
+      flatRect(36, -18, 44, 20, floorColors.housing, 0.05);
+      lineRect(36, -18, 44, 20);
+      label('ЖИЛОЙ БЛОК C', 36, -18, 0x292617, 1.8);
 
-      // Прямые продолжения поперечных проходов от центральной оси к крыльям.
-      const wingCorridorWidth = 8;
-      const wingRanges = [
-        [-halfWidth + wallThickness, -mainHalf - wallThickness],
-        [mainHalf + wallThickness, halfWidth - wallThickness]
-      ];
+      // Охрана и два поста справа от центральной оси.
+      flatRect(23, 16, 28, 22, floorColors.security, 0.055);
+      lineRect(23, 16, 28, 22);
+      label('ОХРАНА', 23, 17, 0x2d1717, 1.8);
 
-      for (const [x1, x2] of wingRanges) {
-        const centerX = (x1 + x2) / 2;
-        const width = x2 - x1;
+      flatRect(45, 22, 12, 8, floorColors.security, 0.06);
+      lineRect(45, 22, 12, 8);
+      label('ПОСТ', 45, 22, 0x2d1717, 1.1);
 
-        for (const z of crossHallCentersZ) {
-          addFloorStrip(centerX, z, width, crossHallDepth);
-        }
-      }
+      flatRect(45, 10, 12, 8, floorColors.security, 0.06);
+      lineRect(45, 10, 12, 8);
+      label('ПОСТ', 45, 10, 0x2d1717, 1.1);
 
-      // Верхний служебный проход — прямая часть плана, без комнатных деталей.
-      addFloorStrip(0, 58, mainHallWidth, 24);
+      // Служебная полоса по северной стороне.
+      flatRect(-43, 58, 34, 18, floorColors.service, 0.05);
+      lineRect(-43, 58, 34, 18);
+      label('СЛУЖЕБНЫЕ', -43, 58, 0x172218, 1.6);
 
-      // Лёгкая 2D-схема карты: рисуем только контур и прямые коридоры.
-      function drawMap() {
-        const rect = mapCanvas.getBoundingClientRect();
-        const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const width = Math.max(1, Math.floor(rect.width * dpr));
-        const height = Math.max(1, Math.floor(rect.height * dpr));
+      flatRect(43, 58, 34, 18, floorColors.service, 0.05);
+      lineRect(43, 58, 34, 18);
+      label('СТОЛОВАЯ · КУХНЯ', 43, 58, 0x172218, 1.35);
 
-        if (mapCanvas.width !== width || mapCanvas.height !== height) {
-          mapCanvas.width = width;
-          mapCanvas.height = height;
-        }
+      // Прогулочный двор сверху.
+      flatRect(0, 95, 44, 30, floorColors.yard, 0.05);
+      lineRect(0, 95, 44, 30);
+      label('ПРОГУЛОЧНЫЙ ДВОР', 0, 95, 0x24182c, 1.8);
 
-        const ctx = mapContext;
-        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        ctx.clearRect(0, 0, rect.width, rect.height);
+      // Обозначение сторон света на земле.
+      label('СЕВЕР ↑', 0, 112, 0xf4f3ea, 1.25);
+      label('ЮГ ↓', 0, -77, 0xf4f3ea, 1.25);
+      label('ЗАПАД ←', -69, 0, 0xf4f3ea, 1.15);
+      label('ВОСТОК →', 69, 0, 0xf4f3ea, 1.15);
 
-        const padX = 64;
-        const padY = 44;
-        const scale = Math.min(
-          (rect.width - padX * 2) / buildingWidth,
-          (rect.height - padY * 2) / buildingDepth
-        );
-
-        const mapW = buildingWidth * scale;
-        const mapH = buildingDepth * scale;
-        const left = (rect.width - mapW) / 2;
-        const top = (rect.height - mapH) / 2;
-
-        const sx = x => left + (x + halfWidth) * scale;
-        const sz = z => top + (halfDepth - z) * scale;
-
-        ctx.fillStyle = '#d7d9cf';
-        ctx.fillRect(left, top, mapW, mapH);
-
-        // Основная ось.
-        ctx.fillStyle = '#aeb7ad';
-        ctx.fillRect(
-          sx(-mainHalf),
-          sz(halfDepth),
-          mainHallWidth * scale,
-          buildingDepth * scale
-        );
-
-        // Поперечные коридоры непрерывно идут от стены до стены.
-        for (const z of crossHallCentersZ) {
-          ctx.fillRect(
-            sx(-halfWidth),
-            sz(z + crossHallDepth / 2),
-            buildingWidth * scale,
-            crossHallDepth * scale
-          );
-        }
-
-        // Верхний прямой переход к будущей служебной зоне.
-        ctx.fillRect(
-          sx(-mainHalf),
-          sz(70),
-          mainHallWidth * scale,
-          24 * scale
-        );
-
-        // Входной проём в южной стене.
-        ctx.fillStyle = '#f2f1e8';
-        ctx.fillRect(
-          sx(-entranceWidth / 2),
-          sz(-halfDepth) - 2,
-          entranceWidth * scale,
-          5
-        );
-
-        // Контур здания.
-        ctx.strokeStyle = '#303a36';
-        ctx.lineWidth = 5;
-        ctx.strokeRect(left, top, mapW, mapH);
-
-        // Внутренние границы центральной оси.
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(sx(-mainHalf), sz(halfDepth));
-        ctx.lineTo(sx(-mainHalf), sz(-halfDepth));
-        ctx.moveTo(sx(mainHalf), sz(halfDepth));
-        ctx.lineTo(sx(mainHalf), sz(-halfDepth));
-        ctx.stroke();
-
-        // Углы карты.
-        ctx.fillStyle = '#17201c';
-        ctx.font = 'bold 14px system-ui, sans-serif';
-        ctx.textAlign = 'left';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('СЗ', left - 28, top);
-        ctx.textAlign = 'right';
-        ctx.fillText('СВ', left + mapW + 28, top);
-        ctx.textAlign = 'left';
-        ctx.fillText('ЮЗ', left - 28, top + mapH);
-        ctx.textAlign = 'right';
-        ctx.fillText('ЮВ', left + mapW + 28, top + mapH);
-
-        // Северный указатель.
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'bottom';
-        ctx.font = 'bold 16px system-ui, sans-serif';
-        ctx.fillText('N ↑', left + mapW / 2, top - 8);
-      }
-
-      function openMap() {
-        if (mapOpen) return;
-
-        resumeGameAfterMap = controls.isLocked;
-        if (controls.isLocked) controls.unlock();
-
-        mapOpen = true;
-        mapOverlay.style.display = 'flex';
-        mapOverlay.setAttribute('aria-hidden', 'false');
-        drawMap();
-      }
-
-      function closeMap() {
-        if (!mapOpen) return;
-
-        mapOpen = false;
-        mapOverlay.style.display = 'none';
-        mapOverlay.setAttribute('aria-hidden', 'true');
-
-        if (resumeGameAfterMap) {
-          controls.lock();
-        }
-      }
-
-      mapButton.addEventListener('click', () => {
-        if (mapOpen) closeMap();
-        else openMap();
-      });
-      mapClose.addEventListener('click', closeMap);
-      window.addEventListener('resize', () => {
-        if (mapOpen) drawMap();
-      });
+      // Угловые метки участка.
+      label('СЗ', -58, 43, 0xf4f3ea, 1.15);
+      label('СВ', 58, 43, 0xf4f3ea, 1.15);
+      label('ЮЗ', -58, -43, 0xf4f3ea, 1.15);
+      label('ЮВ', 58, -43, 0xf4f3ea, 1.15);
 
       const keys = {};
       window.addEventListener('keydown', event => {
-        if (event.code === 'KeyM') {
-          if (mapOpen) closeMap();
-          else openMap();
-          return;
-        }
-
-        if (event.code === 'Escape' && mapOpen) {
-          closeMap();
-          return;
-        }
-
         keys[event.code] = true;
       });
       window.addEventListener('keyup', event => {
@@ -496,25 +268,11 @@
 
       const clock = new THREE.Clock();
 
-      function isBlocked(x, z) {
-        const radius = 0.35;
-
-        return solidWalls.some(obstacle => {
-          const nearestX = THREE.MathUtils.clamp(x, obstacle.minX, obstacle.maxX);
-          const nearestZ = THREE.MathUtils.clamp(z, obstacle.minZ, obstacle.maxZ);
-          const dx = x - nearestX;
-          const dz = z - nearestZ;
-          return dx * dx + dz * dz < radius * radius;
-        });
-      }
-
       function animate() {
         requestAnimationFrame(animate);
         const delta = Math.min(clock.getDelta(), 0.05);
 
         if (controls.isLocked) {
-          const oldX = camera.position.x;
-          const oldZ = camera.position.z;
           const speed = (keys.ShiftLeft || keys.ShiftRight ? 7 : 4) * delta;
 
           if (keys.KeyW || keys.ArrowUp) controls.moveForward(speed);
@@ -522,15 +280,8 @@
           if (keys.KeyA || keys.ArrowLeft) controls.moveRight(-speed);
           if (keys.KeyD || keys.ArrowRight) controls.moveRight(speed);
 
-          const targetX = THREE.MathUtils.clamp(camera.position.x, -119, 119);
-          const targetZ = THREE.MathUtils.clamp(camera.position.z, -89, 89);
-
-          if (isBlocked(targetX, oldZ)) camera.position.x = oldX;
-          else camera.position.x = targetX;
-
-          if (isBlocked(camera.position.x, targetZ)) camera.position.z = oldZ;
-          else camera.position.z = targetZ;
-
+          camera.position.x = THREE.MathUtils.clamp(camera.position.x, -118, 118);
+          camera.position.z = THREE.MathUtils.clamp(camera.position.z, -88, 125);
           camera.position.y = 1.65;
         }
 
