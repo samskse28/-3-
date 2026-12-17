@@ -163,7 +163,7 @@
       const corridorLamps = [];
       const beaconLamps = [];
 
-      // Новый коридор и компактная комната охраны.
+      // Узкий новый коридор и небольшая комната охраны.
       const branchLength = 24;
       const branchStartZ = corridorEnd + 0.15;
       const branchEndZ = branchStartZ + branchLength;
@@ -285,13 +285,13 @@
       box(3, 2, corridorEnd, 3, 4, 0.3, wall);
       box(0, 3.5, corridorEnd, 3, 1, 0.3, wall);
 
-      // Новый коридор с дверным проёмом справа.
+      // Новый коридор.
       box(0, -0.15, branchCenterZ, branchWidth, 0.3, branchLength, floor);
       box(0, 4.1, branchCenterZ, branchWidth, 0.3, branchLength, ceilingMaterial);
       box(-branchHalfWidth, 2, branchCenterZ, 0.25, 4, branchLength, wall);
       box(0, 2, branchEndZ, branchWidth, 4, 0.3, wall);
 
-      // Комната охраны: четыре стороны, дверь только в стене у коридора.
+      // Комната охраны: закрытый периметр и дверь только в стене у коридора.
       const guardRoomWallMaterial = new THREE.MeshStandardMaterial({
         color: 0x777a76,
         roughness: 0.95
@@ -300,13 +300,13 @@
       box(guardRoomCenterX, -0.15, guardRoomCenterZ, guardRoomWidth, 0.3, guardRoomLength, floor);
       box(guardRoomCenterX, 4.1, guardRoomCenterZ, guardRoomWidth, 0.3, guardRoomLength, ceilingMaterial);
 
-      // Наружная стена и задняя стена.
+      // Наружная и задняя стены.
       box(guardRoomMaxX, 2, guardRoomCenterZ, 0.3, 4, guardRoomLength, guardRoomWallMaterial);
       box(guardRoomCenterX, 2, guardRoomMaxZ, guardRoomWidth, 4, 0.3, guardRoomWallMaterial);
 
-      // Стена со стороны коридора разделена на два простенка.
+      // Стена комнаты вдоль коридора, разделённая дверным проёмом.
       box(
-        guardWallX,
+        guardRoomMinX,
         2,
         (guardRoomMinZ + guardDoorMinZ) / 2,
         guardWallThickness,
@@ -315,7 +315,7 @@
         guardRoomWallMaterial
       );
       box(
-        guardWallX,
+        guardRoomMinX,
         2,
         (guardDoorMaxZ + guardRoomMaxZ) / 2,
         guardWallThickness,
@@ -323,10 +323,8 @@
         guardRoomMaxZ - guardDoorMaxZ,
         guardRoomWallMaterial
       );
-
-      // Перемычка над дверью закрывает верх проёма.
       box(
-        guardWallX,
+        guardRoomMinX,
         guardDoorHeight + (4 - guardDoorHeight) / 2,
         guardDoorZ,
         guardWallThickness,
@@ -335,9 +333,9 @@
         guardRoomWallMaterial
       );
 
-      // Дверь находится в стене и плавно сдвигается вдоль неё.
+      // Створка в проёме сдвигается вдоль стены по Z.
       const guardDoorGroup = new THREE.Group();
-      guardDoorGroup.position.set(guardWallX, 0, guardDoorCurrentZ);
+      guardDoorGroup.position.set(guardRoomMinX, 0, guardDoorCurrentZ);
       scene.add(guardDoorGroup);
 
       const guardDoorMaterial = new THREE.MeshStandardMaterial({
@@ -363,7 +361,7 @@
       guardDoorHandle.position.set(-0.08, 1.35, -guardDoorWidth * 0.3);
       guardDoorGroup.add(guardDoorHandle);
 
-      // Стол и три монитора внутри комнаты.
+      // Стол и мониторы охраны внутри комнаты.
       const deskMaterial = new THREE.MeshStandardMaterial({
         color: 0x3a403e,
         metalness: 0.25,
@@ -736,7 +734,6 @@
         addSolidWall(3, corridorEnd, 3, 0.3);
         addSolidWall(breakerX, breakerZ, 0.32, 0.96);
 
-        // Основной коридор и новый коридор.
         addSolidWall(-branchHalfWidth, branchCenterZ, 0.25, branchLength);
         addSolidWall(
           branchHalfWidth,
@@ -752,9 +749,10 @@
         );
         addSolidWall(0, branchEndZ, branchWidth, 0.3);
 
-        // Периметр охранной комнаты и проём под дверь.
+        // Периметр комнаты и её единственный дверной проём.
         addSolidWall(guardRoomMaxX, guardRoomCenterZ, 0.3, guardRoomLength);
         addSolidWall(guardRoomCenterX, guardRoomMaxZ, guardRoomWidth, 0.3);
+
         addSolidWall(
           guardWallX,
           (guardRoomMinZ + guardDoorMinZ) / 2,
@@ -768,9 +766,8 @@
           guardRoomMaxZ - guardDoorMaxZ
         );
 
-        // Закрытая дверь блокирует только свой проём.
         if (!guardDoorOpen) {
-          addSolidWall(guardDoorX + 0.09, guardDoorCurrentZ, 0.16, guardDoorWidth);
+          addSolidWall(guardWallX, guardDoorCurrentZ, guardWallThickness, guardDoorWidth);
         }
 
         // Старые камеры.
