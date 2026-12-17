@@ -791,11 +791,6 @@ let guardDoorCurrentZ = guardDoorZ;
         // Комната охраны и дверной проём.
         addSolidWall(guardRoomMaxX, guardRoomCenterZ, 0.3, guardRoomLength);
         addSolidWall(guardRoomCenterX, guardRoomMaxZ, guardRoomWidth, 0.3);
-
-        const roomDoorWallX = guardRoomMinX;
-        const roomDoorMinZ = guardDoorMinZ;
-        const roomDoorMaxZ = guardDoorMaxZ;
-
         addSolidWall(
           roomDoorWallX,
           (guardRoomMinZ + roomDoorMinZ) / 2,
@@ -824,12 +819,7 @@ let guardDoorCurrentZ = guardDoorZ;
         );
 
         if (!guardDoorOpen) {
-          addSolidWall(
-            guardRoomMinX,
-            guardDoorZ,
-            0.16,
-            guardDoorWidth
-          );
+  addSolidWall(guardDoorX + 0.09, guardDoorZ, 0.16, guardDoorWidth);
         }
 
         // Старые камеры.
