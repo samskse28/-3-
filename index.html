@@ -951,9 +951,9 @@ let guardDoorCurrentZ = guardDoorZ;
             return;
           }
 
-          if (isNearGuardDoor()) {
+     if (isNearGuardDoor()) {
   guardDoorOpen = !guardDoorOpen;
-  guardDoorTargetZ = guardDoorOpen ? guardDoorOpenZ : guardDoorClosedZ;
+  guardDoorTargetZ = guardDoorOpen ? guardDoorOpenZ : guardDoorZ;
   rebuildCollisions();
   return;
 }
