@@ -297,87 +297,46 @@
         roughness: 0.95
       });
 
-      // Комната охраны компактная и полностью отделена стенами.
-      box(guardRoomCenterX, -0.15, guardRoomCenterZ, guardRoomWidth, 0.3, guardRoomLength, floor);
-      box(guardRoomCenterX, 4.1, guardRoomCenterZ, guardRoomWidth, 0.3, guardRoomLength, ceilingMaterial);
-      box(guardRoomMaxX, 2, guardRoomCenterZ, 0.3, 4, guardRoomLength, guardRoomWallMaterial);
-      box(guardRoomCenterX, 2, guardRoomMaxZ, guardRoomWidth, 4, 0.3, guardRoomWallMaterial);
-
-      // Стена комнаты вдоль коридора: две части оставляют дверной проём.
-      box(
-        guardRoomMinX,
-        2,
-        (guardRoomMinZ + guardDoorMinZ) / 2,
-        0.18,
-        4,
-        guardDoorMinZ - guardRoomMinZ,
-        guardRoomWallMaterial
-      );
-      box(
-        guardRoomMinX,
-        2,
-        (guardDoorMaxZ + guardRoomMaxZ) / 2,
-        0.18,
-        4,
-        guardRoomMaxZ - guardDoorMaxZ,
-        guardRoomWallMaterial
-      );
-
-      // Раздвижная створка толщиной по X, перемещается вдоль стены по Z.
-      const guardDoorGroup = new THREE.Group();
-      guardDoorGroup.position.set(guardDoorX + 0.09, 0, guardDoorClosedZ);
-      scene.add(guardDoorGroup);
-
-      const guardDoorMaterial = new THREE.MeshStandardMaterial({
-        color: 0x343b39,
-        metalness: 0.48,
-        roughness: 0.55
-      });
-      const guardDoorPanel = new THREE.Mesh(
-        new THREE.BoxGeometry(0.12, guardDoorHeight, guardDoorWidth),
-        guardDoorMaterial
-      );
-      guardDoorPanel.position.y = guardDoorHeight / 2;
-      guardDoorGroup.add(guardDoorPanel);
-
-      const guardDoorHandle = new THREE.Mesh(
-        new THREE.BoxGeometry(0.06, 0.25, 0.06),
-        new THREE.MeshStandardMaterial({
-          color: 0x171b19,
-          metalness: 0.6,
-          roughness: 0.4
-        })
-      );
-      guardDoorHandle.position.set(-0.08, 1.35, -guardDoorWidth * 0.3);
-      guardDoorGroup.add(guardDoorHandle);
-
-      // Внутренние короткие перегородки с проходом по центру.
-      const partitionMaterial = new THREE.MeshStandardMaterial({
-        color: 0x626a66,
-        roughness: 0.9
-      });
-      const partitionX = guardRoomCenterX + 0.55;
-      const partitionLength = 1.65;
-      const partitionGap = 1.1;
-
-      box(
-        partitionX,
-        2,
-        guardRoomCenterZ - (partitionGap + partitionLength) / 2,
-        0.12,
-        3.4,
-        partitionLength,
-        partitionMaterial
-      );
-      box(
-        partitionX,
-        2,
-        guardRoomCenterZ + (partitionGap + partitionLength) / 2,
-        0.12,
-        3.4,
-        partitionLength,
-        partitionMaterial
-      );
+     // Комната охраны закрыта со всех сторон, кроме контролируемого дверного проёма.
+const guardRoomWallMaterial = new THREE.MeshStandardMaterial({
+color: 0x777a76,
+roughness: 0.95
+});
+box(guardRoomCenterX, -0.15, guardRoomCenterZ, guardRoomWidth, 0.3, guardRoomLength, floor);
+box(guardRoomCenterX, 4.1, guardRoomCenterZ, guardRoomWidth, 0.3, guardRoomLength, ceilingMaterial);
+// Наружная и задняя стены.
+box(guardRoomMaxX, 2, guardRoomCenterZ, 0.3, 4, guardRoomLength, guardRoomWallMaterial);
+box(guardRoomCenterX, 2, guardRoomMaxZ, guardRoomWidth, 4, 0.3, guardRoomWallMaterial);
+// Стена со стороны коридора: два простенка и перемычка над дверью.
+const guardWallX = guardRoomMinX;
+const guardWallThickness = 0.18;
+box(
+guardWallX,
+2,
+(guardRoomMinZ + guardDoorMinZ) / 2,
+guardWallThickness,
+4,
+guardDoorMinZ - guardRoomMinZ,
+guardRoomWallMaterial
+);
+box(
+guardWallX,
+2,
+(guardDoorMaxZ + guardRoomMaxZ) / 2,
+guardWallThickness,
+4,
+guardRoomMaxZ - guardDoorMaxZ,
+guardRoomWallMaterial
+);
+box(
+guardWallX,
+(guardDoorHeight + 4) / 2,
+guardDoorZ,
+guardWallThickness,
+4 - guardDoorHeight,
+guardDoorWidth,
+guardRoomWallMaterial
+);
 
       // Стол и мониторы охраны.
       const deskMaterial = new THREE.MeshStandardMaterial({
