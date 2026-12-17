@@ -791,7 +791,18 @@ let guardDoorCurrentZ = guardDoorClosedZ;
         // Комната охраны и дверной проём.
         addSolidWall(guardRoomMaxX, guardRoomCenterZ, 0.3, guardRoomLength);
         addSolidWall(guardRoomCenterX, guardRoomMaxZ, guardRoomWidth, 0.3);
-        addSolidWall(guardRoomMinX, guardRoomCenterZ, 0.3, guardRoomLength);
+addSolidWall(
+  guardRoomMinX,
+  (guardRoomMinZ + guardDoorMinZ) / 2,
+  0.3,
+  guardDoorMinZ - guardRoomMinZ
+);
+addSolidWall(
+  guardRoomMinX,
+  (guardDoorMaxZ + guardRoomMaxZ) / 2,
+  0.3,
+  guardRoomMaxZ - guardDoorMaxZ
+);
 
         // Перегородки внутри комнаты с проходом по центру.
         addSolidWall(
