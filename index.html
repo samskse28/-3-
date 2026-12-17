@@ -420,27 +420,41 @@
 
 const mapWidth = 240;
 const mapHeight = 180;
-      const mapCamera = new THREE.OrthographicCamera(
-        -mapSpan * (innerWidth / innerHeight) / 2,
-        mapSpan * (innerWidth / innerHeight) / 2,
-        mapSpan / 2,
-        -mapSpan / 2,
-        0.1,
-        500
-      );
-      mapCamera.position.set(0, 220, 0);
-      mapCamera.up.set(0, 0, -1);
-      mapCamera.lookAt(0, 0, 0);
+      const mapWidth = 240;
+const mapHeight = 180;
 
-      function resizeMapCamera() {
-        const aspect = innerWidth / innerHeight;
-        mapCamera.left = -mapSpan * aspect / 2;
-        mapCamera.right = mapSpan * aspect / 2;
-        mapCamera.top = mapSpan / 2;
-        mapCamera.bottom = -mapSpan / 2;
-        mapCamera.updateProjectionMatrix();
-      }
+const mapCamera = new THREE.OrthographicCamera(
+  -mapWidth / 2,
+  mapWidth / 2,
+  mapHeight / 2,
+  -mapHeight / 2,
+  0.1,
+  500
+);
+mapCamera.position.set(0, 220, 0);
+mapCamera.up.set(0, 0, -1);
+mapCamera.lookAt(0, 0, 0);
 
+function resizeMapCamera() {
+  const viewAspect = innerWidth / innerHeight;
+  const mapAspect = mapWidth / mapHeight;
+
+  if (viewAspect > mapAspect) {
+    const viewWidth = mapHeight * viewAspect;
+    mapCamera.left = -viewWidth / 2;
+    mapCamera.right = viewWidth / 2;
+    mapCamera.top = mapHeight / 2;
+    mapCamera.bottom = -mapHeight / 2;
+  } else {
+    const viewHeight = mapWidth / viewAspect;
+    mapCamera.left = -mapWidth / 2;
+    mapCamera.right = mapWidth / 2;
+    mapCamera.top = viewHeight / 2;
+    mapCamera.bottom = -viewHeight / 2;
+  }
+
+  mapCamera.updateProjectionMatrix();
+}
       function openMap() {
         if (mapOpen) {
           closeMap();
