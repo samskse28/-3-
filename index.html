@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Тюрьма — упрощённый план</title>
+  <title>Тюрьма — план на земле</title>
   <style>
     html, body {
       margin: 0;
@@ -46,11 +46,6 @@
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0xd7d9cf);
 
-      const camera = new THREE.OrthographicCamera(-120, 120, 90, -90, 0.1, 500);
-      camera.position.set(0, 200, 0);
-      camera.up.set(0, 0, -1);
-      camera.lookAt(0, 0, 0);
-
       const renderer = new THREE.WebGLRenderer({ antialias: true });
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.setSize(window.innerWidth, window.innerHeight);
@@ -68,13 +63,29 @@
         yard: 0xb99acb
       };
 
-      scene.add(new THREE.AmbientLight(0xffffff, 1.5));
+      // План занимает участок 240 × 180 м: X [-120, 120], Z [-90, 90].
+      const bounds = {
+        minX: -120,
+        maxX: 120,
+        minZ: -90,
+        maxZ: 90
+      };
 
-      const topLight = new THREE.DirectionalLight(0xffffff, 0.5);
-      topLight.position.set(-40, 100, -30);
-      scene.add(topLight);
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(
+          bounds.maxX - bounds.minX,
+          bounds.maxZ - bounds.minZ
+        ),
+        new THREE.MeshBasicMaterial({
+          color: colors.ground,
+          side: THREE.DoubleSide
+        })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.y = -0.02;
+      scene.add(ground);
 
-      function rectangle(x, z, width, depth, color, y = 0) {
+      function rectangle(x, z, width, depth, color, y = 0.02) {
         const mesh = new THREE.Mesh(
           new THREE.PlaneGeometry(width, depth),
           new THREE.MeshBasicMaterial({
@@ -143,116 +154,152 @@
         sprite.position.set(x, 0.12, z);
         sprite.scale.set(options.width || 18, options.height || 4.5, 1);
         scene.add(sprite);
-        return sprite;
       }
 
-      // Земля и внешний корпус, 240 × 180 м.
-      rectangle(0, 0, 240, 180, colors.ground);
+      // Внешний контур площадки.
+      rectangle(0, 0, 240, 180, colors.ground, 0);
       border(0, 0, 240, 180, 2);
 
-      // Главный коридор — одна вертикальная полоса по центру.
-      rectangle(0, -1, 18, 152, colors.corridor, 0.01);
-
-      // Три горизонтальных поперечных коридора.
-      for (const z of [-47, -8, 31]) {
-        rectangle(0, z, 236, 10, colors.corridor, 0.015);
+      // Прямые коридоры: главный с юга на север, поперечные слева направо.
+      rectangle(0, 0, 18, 170, colors.corridor, 0.01);
+      for (const z of [-47, -8, 31, 63]) {
+        rectangle(0, z, 220, 10, colors.corridor, 0.015);
       }
 
-      // Входной блок снизу.
-      rectangle(0, -73, 92, 30, colors.entrance, 0.02);
-      border(0, -73, 92, 30);
-      label('ВХОД', 0, -73, { width: 22, height: 6, fontSize: 52 });
+      // Вход внутри южной части контура.
+      rectangle(0, -72, 72, 26, colors.entrance, 0.02);
+      border(0, -72, 72, 26);
+      label('ВХОД', 0, -72, {
+        width: 22,
+        height: 6,
+        fontSize: 52
+      });
 
       // Двор сверху по центру.
-      rectangle(0, 70, 88, 34, colors.yard, 0.02);
-      border(0, 70, 88, 34);
-      label('ДВОР', 0, 70, { width: 18, height: 5, fontSize: 48 });
+      rectangle(0, 70, 62, 30, colors.yard, 0.02);
+      border(0, 70, 62, 30);
+      label('ДВОР', 0, 70, {
+        width: 18,
+        height: 5,
+        fontSize: 48
+      });
 
-      // Служебные зоны по обе стороны двора.
-      rectangle(-86, 70, 64, 34, colors.service, 0.02);
-      border(-86, 70, 64, 34);
-      label('СЛУЖЕБНЫЕ', -86, 70, { width: 28, height: 5, fontSize: 37 });
+      // Служебные зоны по бокам двора.
+      rectangle(-78, 70, 64, 30, colors.service, 0.02);
+      border(-78, 70, 64, 30);
+      label('СЛУЖЕБНЫЕ', -78, 70, {
+        width: 28,
+        height: 5,
+        fontSize: 37
+      });
 
-      rectangle(86, 70, 64, 34, colors.service, 0.02);
-      border(86, 70, 64, 34);
-      label('СЛУЖЕБНЫЕ', 86, 70, { width: 28, height: 5, fontSize: 37 });
+      rectangle(78, 70, 64, 30, colors.service, 0.02);
+      border(78, 70, 64, 30);
+      label('СЛУЖЕБНЫЕ', 78, 70, {
+        width: 28,
+        height: 5,
+        fontSize: 37
+      });
 
-      // Блок A — слева сверху.
-      rectangle(-66, 20, 84, 26, colors.housing, 0.02);
-      border(-66, 20, 84, 26);
-      label('ЖИЛОЙ БЛОК A', -66, 26, { width: 34, height: 4.5, fontSize: 38 });
+      // Жилые блоки и коридорные полосы между ними.
+      rectangle(-66, 22, 76, 24, colors.housing, 0.02);
+      border(-66, 22, 76, 24);
+      label('ЖИЛОЙ БЛОК A', -66, 24, {
+        width: 34,
+        height: 4.5,
+        fontSize: 38
+      });
 
-      // В блоке A — два ряда простых ячеек и проход посередине.
-      for (let i = 0; i < 6; i++) {
-        const x = -106 + i * 16;
-        divider(x, 10, x, 18);
-        divider(x, 32, x, 40);
+      rectangle(-66, -31, 76, 24, colors.housing, 0.02);
+      border(-66, -31, 76, 24);
+      label('ЖИЛОЙ БЛОК B', -66, -29, {
+        width: 34,
+        height: 4.5,
+        fontSize: 38
+      });
+
+      rectangle(66, -31, 76, 24, colors.housing, 0.02);
+      border(66, -31, 76, 24);
+      label('ЖИЛОЙ БЛОК C', 66, -29, {
+        width: 34,
+        height: 4.5,
+        fontSize: 38
+      });
+
+      // Ячейки внутри жилых блоков.
+      function addCells(xCenter, zTop, zBottom, width = 76, count = 6) {
+        const left = xCenter - width / 2;
+        const cellWidth = width / count;
+
+        for (let i = 1; i < count; i++) {
+          const x = left + i * cellWidth;
+          divider(x, zTop, x, zTop - 8, 0.75);
+          divider(x, zBottom + 8, x, zBottom, 0.75);
+        }
       }
-      rectangle(-66, 24, 82, 5, colors.corridor, 0.025);
 
-      // Блок B — слева снизу.
-      rectangle(-66, -34, 84, 26, colors.housing, 0.02);
-      border(-66, -34, 84, 26);
-      label('ЖИЛОЙ БЛОК B', -66, -28, { width: 34, height: 4.5, fontSize: 38 });
+      addCells(-66, 10, 34);
+      addCells(-66, -43, -19);
+      addCells(66, -43, -19);
 
-      for (let i = 0; i < 6; i++) {
-        const x = -106 + i * 16;
-        divider(x, -44, x, -36);
-        divider(x, -22, x, -14);
-      }
-      rectangle(-66, -30, 82, 5, colors.corridor, 0.025);
+      // Охрана и посты — справа от центральной оси.
+      rectangle(35, 18, 46, 26, colors.security, 0.025);
+      border(35, 18, 46, 26);
+      label('ОХРАНА', 35, 18, {
+        width: 22,
+        height: 5,
+        fontSize: 43
+      });
 
-      // Блок C — справа снизу.
-      rectangle(66, -34, 84, 26, colors.housing, 0.02);
-      border(66, -34, 84, 26);
-      label('ЖИЛОЙ БЛОК C', 66, -28, { width: 34, height: 4.5, fontSize: 38 });
-
-      for (let i = 0; i < 6; i++) {
-        const x = 26 + i * 16;
-        divider(x, -44, x, -36);
-        divider(x, -22, x, -14);
-      }
-      rectangle(66, -30, 82, 5, colors.corridor, 0.025);
-
-      // Охрана — справа от центральной оси.
-      rectangle(35, 18, 48, 28, colors.security, 0.025);
-      border(35, 18, 48, 28);
-      label('ОХРАНА', 35, 20, { width: 22, height: 5, fontSize: 43 });
-
-      // Два поста справа от охраны.
       rectangle(86, 24, 28, 12, colors.security, 0.03);
       border(86, 24, 28, 12);
-      label('ПОСТ', 86, 24, { width: 14, height: 3.5, fontSize: 34 });
+      label('ПОСТ', 86, 24, {
+        width: 14,
+        height: 3.5,
+        fontSize: 34
+      });
 
       rectangle(86, 9, 28, 12, colors.security, 0.03);
       border(86, 9, 28, 12);
-      label('ПОСТ', 86, 9, { width: 14, height: 3.5, fontSize: 34 });
+      label('ПОСТ', 86, 9, {
+        width: 14,
+        height: 3.5,
+        fontSize: 34
+      });
 
-      // Углы и стороны света внутри поля карты.
-      label('СЗ', -114, 84, { width: 8, height: 3, fontSize: 30 });
-      label('СВ', 114, 84, { width: 8, height: 3, fontSize: 30 });
-      label('ЮЗ', -114, -84, { width: 8, height: 3, fontSize: 30 });
-      label('ЮВ', 114, -84, { width: 8, height: 3, fontSize: 30 });
-      label('СЕВЕР ↑', 0, 84, { width: 16, height: 3, fontSize: 28 });
+      // Подписи углов внутри внешнего контура.
+      label('СЗ', -112, 82, { width: 8, height: 3, fontSize: 30 });
+      label('СВ', 112, 82, { width: 8, height: 3, fontSize: 30 });
+      label('ЮЗ', -112, -82, { width: 8, height: 3, fontSize: 30 });
+      label('ЮВ', 112, -82, { width: 8, height: 3, fontSize: 30 });
+
+      // Камера автоматически вписывает весь прямоугольник карты в окно,
+      // сохраняя физические пропорции 240 × 180.
+      const camera = new THREE.OrthographicCamera(-120, 120, 90, -90, 0.1, 500);
+      camera.position.set(0, 240, 0);
+      camera.up.set(0, 0, -1);
+      camera.lookAt(0, 0, 0);
 
       function fitCamera() {
         const aspect = window.innerWidth / window.innerHeight;
-        const viewHeight = 210;
-        const viewWidth = viewHeight * aspect;
+        const planAspect = 240 / 180;
 
-        camera.left = -viewWidth / 2;
-        camera.right = viewWidth / 2;
-        camera.top = viewHeight / 2;
-        camera.bottom = -viewHeight / 2;
-        camera.near = 0.1;
-        camera.far = 500;
-        camera.position.set(0, 240, 0);
-        camera.up.set(0, 0, -1);
-        camera.lookAt(0, 0, 0);
+        if (aspect > planAspect) {
+          const viewWidth = 180 * aspect;
+          camera.left = -viewWidth / 2;
+          camera.right = viewWidth / 2;
+          camera.top = 90;
+          camera.bottom = -90;
+        } else {
+          const viewHeight = 240 / aspect;
+          camera.left = -120;
+          camera.right = 120;
+          camera.top = viewHeight / 2;
+          camera.bottom = -viewHeight / 2;
+        }
+
         camera.updateProjectionMatrix();
       }
-
-      const clock = new THREE.Clock();
 
       function animate() {
         requestAnimationFrame(animate);
