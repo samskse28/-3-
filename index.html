@@ -372,7 +372,7 @@ let guardDoorCurrentZ = guardDoorZ;
 
       // Раздвижная створка толщиной по X; ходит вдоль стены по Z.
       const guardDoorGroup = new THREE.Group();
-      guardDoorGroup.position.set(guardDoorX, 0, guardDoorZ);
+      guardDoorGroup.position.set(guardDoorX + 0.09, 0, guardDoorCurrentZ);
       scene.add(guardDoorGroup);
 
       const guardDoorMaterial = new THREE.MeshStandardMaterial({
