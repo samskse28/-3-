@@ -3,42 +3,17 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Тюрьма — входной блок</title>
+  <title>Тюрьма — упрощённый план</title>
   <style>
     html, body {
       margin: 0;
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #222622;
+      background: #d7d9cf;
       font-family: system-ui, sans-serif;
     }
     canvas { display: block; }
-    #panel {
-      position: fixed;
-      z-index: 2;
-      left: 50%;
-      top: 50%;
-      transform: translate(-50%, -50%);
-      color: white;
-      text-align: center;
-      background: #15191ddd;
-      border: 1px solid #57616a;
-      padding: 18px 28px;
-      border-radius: 12px;
-    }
-    #start { font: inherit; padding: 10px 20px; cursor: pointer; }
-    #help {
-      position: fixed;
-      z-index: 1;
-      left: 14px;
-      bottom: 12px;
-      color: white;
-      background: #111b;
-      padding: 8px 11px;
-      border-radius: 8px;
-      font-size: 13px;
-    }
     #error {
       display: none;
       position: fixed;
@@ -55,118 +30,105 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"
       }
     }
   </script>
 </head>
 <body>
-  <div id="panel">
-    <h2>Входной блок</h2>
-    <p>Плоская схема · вид сверху</p>
-    <button id="start">Войти</button>
-  </div>
-  <div id="help">WASD — ходить · мышь — смотреть · Shift — быстрее · Esc — освободить курсор</div>
   <div id="error"></div>
   <script type="module">
     import * as THREE from 'three';
-    import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
 
     const errorBox = document.querySelector('#error');
 
     try {
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x171b1e);
+      scene.background = new THREE.Color(0xd7d9cf);
 
-      const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 200);
-      camera.position.set(0, 1.65, -18);
+      const camera = new THREE.OrthographicCamera(-120, 120, 90, -90, 0.1, 500);
+      camera.position.set(0, 200, 0);
+      camera.up.set(0, 0, -1);
+      camera.lookAt(0, 0, 0);
 
       const renderer = new THREE.WebGLRenderer({ antialias: true });
-      renderer.setSize(innerWidth, innerHeight);
-      renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5));
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setClearColor(0xd7d9cf, 1);
       document.body.appendChild(renderer.domElement);
 
-      const controls = new PointerLockControls(camera, document.body);
-      const panel = document.querySelector('#panel');
-
-      document.querySelector('#start').addEventListener('click', () => {
-        if (!controls.isLocked) controls.lock();
-      });
-      controls.addEventListener('lock', () => panel.style.display = 'none');
-      controls.addEventListener('unlock', () => panel.style.display = 'block');
-
-      scene.add(new THREE.HemisphereLight(0xdce5df, 0x4d504a, 1.8));
-
-      const sunlight = new THREE.DirectionalLight(0xfff0d7, 0.6);
-      sunlight.position.set(-20, 40, -25);
-      scene.add(sunlight);
-
       const colors = {
-        ground: 0x343a36,
-        block: 0x8db6d2,
-        room: 0xc3d8e5,
-        wall: 0x303936,
-        text: 0x17232b,
-        stair: 0x7d9bb0
+        ground: 0xd7d9cf,
+        outline: 0x303a36,
+        corridor: 0xe7e8e1,
+        entrance: 0x8db6d2,
+        housing: 0xd7c86d,
+        security: 0xd88e88,
+        service: 0x9fbd8b,
+        yard: 0xb99acb
       };
 
-      // Общий пол входного блока.
-      const ground = new THREE.Mesh(
-        new THREE.PlaneGeometry(34, 24),
-        new THREE.MeshStandardMaterial({ color: colors.ground, roughness: 1 })
-      );
-      ground.rotation.x = -Math.PI / 2;
-      ground.position.y = -0.02;
-      scene.add(ground);
+      scene.add(new THREE.AmbientLight(0xffffff, 1.5));
 
-      const planGroup = new THREE.Group();
-      scene.add(planGroup);
+      const topLight = new THREE.DirectionalLight(0xffffff, 0.5);
+      topLight.position.set(-40, 100, -30);
+      scene.add(topLight);
 
-      function rectangle(x, z, width, depth, color, y = 0.02) {
+      function rectangle(x, z, width, depth, color, y = 0) {
         const mesh = new THREE.Mesh(
           new THREE.PlaneGeometry(width, depth),
-          new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })
+          new THREE.MeshBasicMaterial({
+            color,
+            side: THREE.DoubleSide
+          })
         );
         mesh.rotation.x = -Math.PI / 2;
         mesh.position.set(x, y, z);
-        planGroup.add(mesh);
+        scene.add(mesh);
         return mesh;
       }
 
-      function line(x1, z1, x2, z2, thickness = 0.18, color = colors.wall) {
+      function border(x, z, width, depth, thickness = 1.4) {
+        rectangle(x, z - depth / 2 + thickness / 2, width, thickness, colors.outline, 0.04);
+        rectangle(x, z + depth / 2 - thickness / 2, width, thickness, colors.outline, 0.04);
+        rectangle(x - width / 2 + thickness / 2, z, thickness, depth, colors.outline, 0.04);
+        rectangle(x + width / 2 - thickness / 2, z, thickness, depth, colors.outline, 0.04);
+      }
+
+      function divider(x1, z1, x2, z2, thickness = 0.8) {
         const dx = x2 - x1;
         const dz = z2 - z1;
         const length = Math.hypot(dx, dz);
-        const angle = Math.atan2(dz, dx);
         const mesh = new THREE.Mesh(
           new THREE.PlaneGeometry(length, thickness),
-          new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide })
+          new THREE.MeshBasicMaterial({
+            color: colors.outline,
+            side: THREE.DoubleSide
+          })
         );
         mesh.rotation.x = -Math.PI / 2;
-        mesh.rotation.z = -angle;
-        mesh.position.set((x1 + x2) / 2, 0.08, (z1 + z2) / 2);
-        planGroup.add(mesh);
+        mesh.rotation.z = -Math.atan2(dz, dx);
+        mesh.position.set((x1 + x2) / 2, 0.045, (z1 + z2) / 2);
+        scene.add(mesh);
       }
 
-      function textSprite(text, x, z, options = {}) {
+      function label(text, x, z, options = {}) {
         const canvas = document.createElement('canvas');
         const context = canvas.getContext('2d');
         canvas.width = 512;
         canvas.height = 128;
 
-        context.clearRect(0, 0, canvas.width, canvas.height);
-        context.fillStyle = options.color || '#17232b';
-        context.font = `bold ${options.fontSize || 40}px system-ui, sans-serif`;
+        context.fillStyle = options.color || '#17201c';
+        context.font = `bold ${options.fontSize || 42}px system-ui, sans-serif`;
         context.textAlign = 'center';
         context.textBaseline = 'middle';
 
         const lines = text.split('\n');
-        const lineHeight = (options.fontSize || 40) * 1.15;
-        const startY = canvas.height / 2 - ((lines.length - 1) * lineHeight) / 2;
+        const lineHeight = (options.fontSize || 42) * 1.1;
+        const firstY = canvas.height / 2 - (lines.length - 1) * lineHeight / 2;
 
-        lines.forEach((value, index) => {
-          context.fillText(value, canvas.width / 2, startY + index * lineHeight);
+        lines.forEach((lineText, index) => {
+          context.fillText(lineText, canvas.width / 2, firstY + index * lineHeight);
         });
 
         const texture = new THREE.CanvasTexture(canvas);
@@ -178,125 +140,131 @@
           depthTest: false
         }));
 
-        sprite.position.set(x, options.y || 0.16, z);
-        sprite.scale.set(options.width || 8, options.height || 2, 1);
-        planGroup.add(sprite);
+        sprite.position.set(x, 0.12, z);
+        sprite.scale.set(options.width || 18, options.height || 4.5, 1);
+        scene.add(sprite);
         return sprite;
       }
 
-      // Внешняя форма блока и входные проёмы.
-      const left = -14;
-      const right = 14;
-      const north = 10;
-      const south = -10;
-      const openingWidth = 3.2;
-      const thickness = 0.22;
+      // Земля и внешний корпус, 240 × 180 м.
+      rectangle(0, 0, 240, 180, colors.ground);
+      border(0, 0, 240, 180, 2);
 
-      rectangle(0, 0, 28, 20, colors.block);
+      // Главный коридор — одна вертикальная полоса по центру.
+      rectangle(0, -1, 18, 152, colors.corridor, 0.01);
 
-      // Периметр: северный вход и южная дверь к лестнице оставлены открытыми.
-      line(left, south, left, north, thickness);
-      line(right, south, right, north, thickness);
-      line(left, north, -openingWidth / 2, north, thickness);
-      line(openingWidth / 2, north, right, north, thickness);
-      line(left, south, -openingWidth / 2, south, thickness);
-      line(openingWidth / 2, south, right, south, thickness);
-
-      // Большая надпись блока.
-      textSprite('ВХОДНОЙ БЛОК', 0, 7.3, {
-        width: 15,
-        height: 2.3,
-        fontSize: 44,
-        color: '#17232b'
-      });
-
-      // Три помещения верхнего ряда.
-      const roomTop = 2.0;
-      const roomBottom = -2.0;
-      const dividers = [-4.7, 4.7];
-
-      line(left, roomTop, right, roomTop, thickness);
-      line(left, roomBottom, right, roomBottom, thickness);
-      for (const x of dividers) {
-        line(x, roomBottom, x, roomTop, thickness);
+      // Три горизонтальных поперечных коридора.
+      for (const z of [-47, -8, 31]) {
+        rectangle(0, z, 236, 10, colors.corridor, 0.015);
       }
 
-      textSprite('Приёмная', -9.35, 0, {
-        width: 8,
-        height: 1.7,
-        fontSize: 34
-      });
-      textSprite('Пропускной\nпункт', 0, 0, {
-        width: 8.5,
-        height: 2.2,
-        fontSize: 32
-      });
-      textSprite('Контрольный\nпункт', 9.35, 0, {
-        width: 8.5,
-        height: 2.2,
-        fontSize: 32
-      });
+      // Входной блок снизу.
+      rectangle(0, -73, 92, 30, colors.entrance, 0.02);
+      border(0, -73, 92, 30);
+      label('ВХОД', 0, -73, { width: 22, height: 6, fontSize: 52 });
 
-      // Нижняя лестничная площадка и простые линии ступеней.
-      const stairTop = -5.7;
-      const stairBottom = -9.6;
-      rectangle(0, (stairTop + stairBottom) / 2, 18, stairTop - stairBottom, colors.stair, 0.035);
-      line(-14, stairTop, 14, stairTop, thickness);
-      line(-9, stairBottom, 9, stairBottom, thickness);
+      // Двор сверху по центру.
+      rectangle(0, 70, 88, 34, colors.yard, 0.02);
+      border(0, 70, 88, 34);
+      label('ДВОР', 0, 70, { width: 18, height: 5, fontSize: 48 });
 
-      for (let i = 0; i <= 8; i++) {
-        const x = -8 + i * 2;
-        line(x, stairBottom + 0.2, x, stairTop - 0.2, 0.08, colors.wall);
+      // Служебные зоны по обе стороны двора.
+      rectangle(-86, 70, 64, 34, colors.service, 0.02);
+      border(-86, 70, 64, 34);
+      label('СЛУЖЕБНЫЕ', -86, 70, { width: 28, height: 5, fontSize: 37 });
+
+      rectangle(86, 70, 64, 34, colors.service, 0.02);
+      border(86, 70, 64, 34);
+      label('СЛУЖЕБНЫЕ', 86, 70, { width: 28, height: 5, fontSize: 37 });
+
+      // Блок A — слева сверху.
+      rectangle(-66, 20, 84, 26, colors.housing, 0.02);
+      border(-66, 20, 84, 26);
+      label('ЖИЛОЙ БЛОК A', -66, 26, { width: 34, height: 4.5, fontSize: 38 });
+
+      // В блоке A — два ряда простых ячеек и проход посередине.
+      for (let i = 0; i < 6; i++) {
+        const x = -106 + i * 16;
+        divider(x, 10, x, 18);
+        divider(x, 32, x, 40);
       }
+      rectangle(-66, 24, 82, 5, colors.corridor, 0.025);
 
-      textSprite('ЛЕСТНИЦА', 0, -4.15, {
-        width: 10,
-        height: 1.5,
-        fontSize: 34
-      });
+      // Блок B — слева снизу.
+      rectangle(-66, -34, 84, 26, colors.housing, 0.02);
+      border(-66, -34, 84, 26);
+      label('ЖИЛОЙ БЛОК B', -66, -28, { width: 34, height: 4.5, fontSize: 38 });
 
-      // Обозначение входов без сложных дверных моделей.
-      line(-1.6, north, -0.5, north + 1.0, 0.09, colors.wall);
-      line(1.6, north, 0.5, north + 1.0, 0.09, colors.wall);
-      line(-1.6, south, -0.5, south - 1.0, 0.09, colors.wall);
-      line(1.6, south, 0.5, south - 1.0, 0.09, colors.wall);
+      for (let i = 0; i < 6; i++) {
+        const x = -106 + i * 16;
+        divider(x, -44, x, -36);
+        divider(x, -22, x, -14);
+      }
+      rectangle(-66, -30, 82, 5, colors.corridor, 0.025);
 
-      const keys = {};
-      window.addEventListener('keydown', event => {
-        keys[event.code] = true;
-      });
-      window.addEventListener('keyup', event => {
-        keys[event.code] = false;
-      });
+      // Блок C — справа снизу.
+      rectangle(66, -34, 84, 26, colors.housing, 0.02);
+      border(66, -34, 84, 26);
+      label('ЖИЛОЙ БЛОК C', 66, -28, { width: 34, height: 4.5, fontSize: 38 });
+
+      for (let i = 0; i < 6; i++) {
+        const x = 26 + i * 16;
+        divider(x, -44, x, -36);
+        divider(x, -22, x, -14);
+      }
+      rectangle(66, -30, 82, 5, colors.corridor, 0.025);
+
+      // Охрана — справа от центральной оси.
+      rectangle(35, 18, 48, 28, colors.security, 0.025);
+      border(35, 18, 48, 28);
+      label('ОХРАНА', 35, 20, { width: 22, height: 5, fontSize: 43 });
+
+      // Два поста справа от охраны.
+      rectangle(86, 24, 28, 12, colors.security, 0.03);
+      border(86, 24, 28, 12);
+      label('ПОСТ', 86, 24, { width: 14, height: 3.5, fontSize: 34 });
+
+      rectangle(86, 9, 28, 12, colors.security, 0.03);
+      border(86, 9, 28, 12);
+      label('ПОСТ', 86, 9, { width: 14, height: 3.5, fontSize: 34 });
+
+      // Углы и стороны света внутри поля карты.
+      label('СЗ', -114, 84, { width: 8, height: 3, fontSize: 30 });
+      label('СВ', 114, 84, { width: 8, height: 3, fontSize: 30 });
+      label('ЮЗ', -114, -84, { width: 8, height: 3, fontSize: 30 });
+      label('ЮВ', 114, -84, { width: 8, height: 3, fontSize: 30 });
+      label('СЕВЕР ↑', 0, 84, { width: 16, height: 3, fontSize: 28 });
+
+      function fitCamera() {
+        const aspect = window.innerWidth / window.innerHeight;
+        const viewHeight = 210;
+        const viewWidth = viewHeight * aspect;
+
+        camera.left = -viewWidth / 2;
+        camera.right = viewWidth / 2;
+        camera.top = viewHeight / 2;
+        camera.bottom = -viewHeight / 2;
+        camera.near = 0.1;
+        camera.far = 500;
+        camera.position.set(0, 240, 0);
+        camera.up.set(0, 0, -1);
+        camera.lookAt(0, 0, 0);
+        camera.updateProjectionMatrix();
+      }
 
       const clock = new THREE.Clock();
 
       function animate() {
         requestAnimationFrame(animate);
-        const delta = Math.min(clock.getDelta(), 0.05);
-
-        if (controls.isLocked) {
-          const speed = (keys.ShiftLeft || keys.ShiftRight ? 6 : 3.5) * delta;
-
-          if (keys.KeyW || keys.ArrowUp) controls.moveForward(speed);
-          if (keys.KeyS || keys.ArrowDown) controls.moveForward(-speed);
-          if (keys.KeyA || keys.ArrowLeft) controls.moveRight(-speed);
-          if (keys.KeyD || keys.ArrowRight) controls.moveRight(speed);
-
-          camera.position.x = THREE.MathUtils.clamp(camera.position.x, -16, 16);
-          camera.position.z = THREE.MathUtils.clamp(camera.position.z, -12, 12);
-          camera.position.y = 1.65;
-        }
-
         renderer.render(scene, camera);
       }
 
+      fitCamera();
       animate();
 
       window.addEventListener('resize', () => {
-        camera.aspect = innerWidth / innerHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(innerWidth, innerHeight);
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        fitCamera();
       });
     } catch (error) {
       errorBox.style.display = 'block';
