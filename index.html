@@ -142,7 +142,7 @@
 <body>
   <div id="panel">
     <h2>План тюрьмы</h2>
-    <p>Плоская разметка · корпус 120 × 90 м</p>
+    <p>Плоская разметка · корпус 240 × 180 м</p>
     <button id="start">Войти</button>
   </div>
 <button id="mapButton" type="button">Карта сверху</button>
@@ -166,10 +166,10 @@
     try {
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x171b1e);
-      scene.fog = new THREE.Fog(0x171b1e, 80, 260);
+      scene.fog = new THREE.Fog(0x171b1e, 100, 330);
 
-      const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 500);
-      camera.position.set(0, 1.65, -44);
+      const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 600);
+      camera.position.set(0, 1.65, -78);
 
       const renderer = new THREE.WebGLRenderer({ antialias: true });
       renderer.setSize(innerWidth, innerHeight);
@@ -182,6 +182,8 @@
       const mapOverlay = document.querySelector('#mapOverlay');
       const mapClose = document.querySelector('#mapClose');
       const mapCanvas = document.querySelector('#mapCanvas');
+
+      let mapOpen = false;
       let resumeGameAfterMap = false;
 
       document.querySelector('#start').addEventListener('click', () => {
@@ -194,12 +196,14 @@
         if (!mapOpen) panel.style.display = 'block';
       });
 
-      scene.add(new THREE.HemisphereLight(0xdce5df, 0x4d504a, 1.6));
+      scene.add(new THREE.HemisphereLight(0xdce5df, 0x4d504a, 1.55));
 
-      const sunlight = new THREE.DirectionalLight(0xfff0d7, 0.75);
-      sunlight.position.set(-50, 100, -30);
+      const sunlight = new THREE.DirectionalLight(0xfff0d7, 0.7);
+      sunlight.position.set(-80, 110, -40);
       scene.add(sunlight);
 
+      // Чертёж в координатах: север +Z, юг -Z; корпус 240 × 180 м.
+      const bounds = { minX: -120, maxX: 120, minZ: -90, maxZ: 90 };
       const colors = {
         ground: 0x393e3a,
         outline: 0x232925,
@@ -211,14 +215,17 @@
         yard: 0xb99acb
       };
 
-      // Плоская основа 120 × 90 м.
       const ground = new THREE.Mesh(
-        new THREE.PlaneGeometry(120, 90),
+        new THREE.PlaneGeometry(240, 180),
         new THREE.MeshStandardMaterial({ color: colors.ground, roughness: 1 })
       );
       ground.rotation.x = -Math.PI / 2;
       ground.position.y = -0.08;
       scene.add(ground);
+
+      const floorGrid = new THREE.GridHelper(240, 24, 0x60675f, 0x4b514a);
+      floorGrid.position.y = -0.065;
+      scene.add(floorGrid);
 
       function flatRect(x, z, width, depth, color, y = 0.015) {
         const mesh = new THREE.Mesh(
@@ -235,65 +242,14 @@
         return mesh;
       }
 
-      function lineRect(x, z, width, depth, thickness = 0.35) {
+      function lineRect(x, z, width, depth, thickness = 0.5) {
         flatRect(x, z - depth / 2 + thickness / 2, width, thickness, colors.outline, 0.05);
         flatRect(x, z + depth / 2 - thickness / 2, width, thickness, colors.outline, 0.05);
         flatRect(x - width / 2 + thickness / 2, z, thickness, depth, colors.outline, 0.05);
         flatRect(x + width / 2 - thickness / 2, z, thickness, depth, colors.outline, 0.05);
       }
 
-      // Корпус по границам: X от -60 до 60, Z от -45 до 45.
-      const building = { x1: -60, x2: 60, z1: -45, z2: 45 };
-      const entryOpening = 8;
-      const entrySide = (120 - entryOpening) / 2;
-
-      // Внешний контур с дверным проёмом снизу.
-      flatRect(-59.7, 0, 0.6, 90, colors.outline, 0.05);
-      flatRect(59.7, 0, 0.6, 90, colors.outline, 0.05);
-      flatRect(0, 44.7, 120, 0.6, colors.outline, 0.05);
-      flatRect(-entryOpening / 2 - entrySide / 2, -44.7, entrySide, 0.6, colors.outline, 0.05);
-      flatRect(entryOpening / 2 + entrySide / 2, -44.7, entrySide, 0.6, colors.outline, 0.05);
-
-      // Коридоры: главный с юга на север, поперечные строго по горизонтали.
-      flatRect(0, 0, 12, 90, colors.hall, 0.03);
-      const crossHallWidth = 8;
-      for (const z of [-28, 0, 28]) {
-        flatRect(0, z, 120, crossHallWidth, colors.hall, 0.035);
-      }
-
-      // Входной блок снизу и проход в главный коридор.
-      flatRect(0, -37, 44, 16, colors.entrance, 0.04);
-      lineRect(0, -37, 44, 16);
-      flatRect(0, -26, 12, 8, colors.hall, 0.045);
-
-      // Три жилых блока, выровненные по поперечным коридорам.
-      flatRect(-36, -18, 44, 20, colors.housing, 0.04);
-      lineRect(-36, -18, 44, 20);
-      flatRect(-36, 18, 44, 20, colors.housing, 0.04);
-      lineRect(-36, 18, 44, 20);
-      flatRect(36, -18, 44, 20, colors.housing, 0.04);
-      lineRect(36, -18, 44, 20);
-
-      // Охрана — к востоку от центральной оси.
-      flatRect(23, 16, 28, 22, colors.security, 0.045);
-      lineRect(23, 16, 28, 22);
-      flatRect(45, 22, 12, 8, colors.security, 0.05);
-      lineRect(45, 22, 12, 8);
-      flatRect(45, 10, 12, 8, colors.security, 0.05);
-      lineRect(45, 10, 12, 8);
-
-      // Северная служебная зона и прогулочный двор внутри корпуса.
-      flatRect(-43, 37, 34, 16, colors.service, 0.04);
-      lineRect(-43, 37, 34, 16);
-      flatRect(43, 37, 34, 16, colors.service, 0.04);
-      lineRect(43, 37, 34, 16);
-      flatRect(0, 32, 12, 10, colors.hall, 0.045);
-
-      flatRect(0, 16, 44, 14, colors.yard, 0.04);
-      lineRect(0, 16, 44, 14);
-
-      // Игровые подписи на полу.
-      function addFloorLabel(text, x, z, color, size = 1.8) {
+      function floorLabel(text, x, z, color, size = 2.2) {
         const labelCanvas = document.createElement('canvas');
         const context = labelCanvas.getContext('2d');
         labelCanvas.width = 512;
@@ -307,6 +263,7 @@
 
         const texture = new THREE.CanvasTexture(labelCanvas);
         texture.colorSpace = THREE.SRGBColorSpace;
+
         const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
           map: texture,
           transparent: true,
@@ -317,26 +274,160 @@
         scene.add(sprite);
       }
 
-      addFloorLabel('ВХОД', 0, -37, 0x18242b, 1.6);
-      addFloorLabel('ЖИЛОЙ БЛОК B', -36, -18, 0x292617, 1.4);
-      addFloorLabel('ЖИЛОЙ БЛОК A', -36, 18, 0x292617, 1.4);
-      addFloorLabel('ЖИЛОЙ БЛОК C', 36, -18, 0x292617, 1.4);
-      addFloorLabel('ОХРАНА', 23, 16, 0x2d1717, 1.4);
-      addFloorLabel('СЛУЖЕБНЫЕ', -43, 37, 0x172218, 1.2);
-      addFloorLabel('СТОЛОВАЯ · КУХНЯ', 43, 37, 0x172218, 1.0);
-      addFloorLabel('ДВОР', 0, 16, 0x24182c, 1.4);
+      // Внешний контур площадки.
+      flatRect(0, 0, 240, 180, colors.ground, 0);
+      flatRect(-119.5, 0, 1, 180, colors.outline, 0.04);
+      flatRect(119.5, 0, 1, 180, colors.outline, 0.04);
+      flatRect(0, 89.5, 240, 1, colors.outline, 0.04);
+      flatRect(0, -89.5, 240, 1, colors.outline, 0.04);
 
-      // Одна кнопка переключает игровой режим и ортографическую карту сверху.
-      const mapSpan = 112;
+      // Главная ось идёт строго с юга на север.
+      flatRect(0, 0, 18, 170, colors.hall, 0.025);
+
+      // Поперечные коридоры идут строго слева направо.
+      const crossCorridorZ = [-48, -5, 38, 63];
+      const crossCorridorDepth = 10;
+      for (const z of crossCorridorZ) {
+        flatRect(0, z, 220, crossCorridorDepth, colors.hall, 0.03);
+      }
+
+      // Входной блок снизу, внутри внешнего контура.
+      flatRect(0, -72, 72, 26, colors.entrance, 0.04);
+      lineRect(0, -72, 72, 26);
+      floorLabel('ВХОДНОЙ БЛОК', 0, -70, 0x18242b, 2.2);
+
+      // Жилые блоки: A — северо-запад, B — юго-запад, C — юго-восток.
+      flatRect(-66, 22, 76, 26, colors.housing, 0.04);
+      lineRect(-66, 22, 76, 26);
+      floorLabel('ЖИЛОЙ БЛОК A', -66, 22, 0x292617, 1.8);
+
+      flatRect(-66, -31, 76, 26, colors.housing, 0.04);
+      lineRect(-66, -31, 76, 26);
+      floorLabel('ЖИЛОЙ БЛОК B', -66, -31, 0x292617, 1.8);
+
+      flatRect(66, -31, 76, 26, colors.housing, 0.04);
+      lineRect(66, -31, 76, 26);
+      floorLabel('ЖИЛОЙ БЛОК C', 66, -31, 0x292617, 1.8);
+
+      // Охрана — восточнее главной оси, между северной и средней зонами.
+      flatRect(35, 18, 46, 28, colors.security, 0.045);
+      lineRect(35, 18, 46, 28);
+      floorLabel('ОХРАНА', 35, 18, 0x2d1717, 1.8);
+
+      flatRect(78, 25, 28, 12, colors.security, 0.05);
+      lineRect(78, 25, 28, 12);
+      floorLabel('ПОСТ ОХРАНЫ', 78, 25, 0x2d1717, 1.0);
+
+      flatRect(78, 10, 28, 12, colors.security, 0.05);
+      lineRect(78, 10, 28, 12);
+      floorLabel('ПОСТ ОХРАНЫ', 78, 10, 0x2d1717, 1.0);
+
+      // Служебные зоны по северному краю, слева и справа от двора.
+      flatRect(-76, 68, 64, 24, colors.service, 0.04);
+      lineRect(-76, 68, 64, 24);
+      floorLabel('СЛУЖЕБНЫЕ ПОМЕЩЕНИЯ', -76, 68, 0x172218, 1.25);
+
+      flatRect(76, 68, 64, 24, colors.service, 0.04);
+      lineRect(76, 68, 64, 24);
+      floorLabel('СТОЛОВАЯ · КУХНЯ', 76, 68, 0x172218, 1.3);
+
+      // Прогулочный двор наверху, по центру.
+      flatRect(0, 70, 62, 32, colors.yard, 0.04);
+      lineRect(0, 70, 62, 32);
+      floorLabel('ПРОГУЛОЧНЫЙ ДВОР', 0, 70, 0x24182c, 1.7);
+
+      // 2D-карта использует те же координаты и те же зоны, что и игровая разметка.
+      function drawMap() {
+        const rect = mapCanvas.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        mapCanvas.width = Math.max(1, Math.floor(rect.width * dpr));
+        mapCanvas.height = Math.max(1, Math.floor(rect.height * dpr));
+
+        const ctx = mapCanvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, rect.width, rect.height);
+
+        const pad = 42;
+        const scale = Math.min(
+          (rect.width - pad * 2) / 240,
+          (rect.height - pad * 2) / 180
+        );
+        const mapW = 240 * scale;
+        const mapH = 180 * scale;
+        const left = (rect.width - mapW) / 2;
+        const top = (rect.height - mapH) / 2;
+
+        const px = x => left + (x - bounds.minX) * scale;
+        const py = z => top + (bounds.maxZ - z) * scale;
+
+        ctx.fillStyle = '#d7d9cf';
+        ctx.fillRect(left, top, mapW, mapH);
+
+        function mapRect(x, z, width, depth, color) {
+          ctx.fillStyle = color;
+          ctx.fillRect(
+            px(x - width / 2),
+            py(z + depth / 2),
+            width * scale,
+            depth * scale
+          );
+        }
+
+        // Зоны и коридоры: координаты соответствуют игровым плоскостям выше.
+        mapRect(0, 0, 18, 170, '#b9c0b5');
+        for (const z of crossCorridorZ) {
+          mapRect(0, z, 220, crossCorridorDepth, '#b9c0b5');
+        }
+        mapRect(0, -72, 72, 26, '#8db6d2');
+
+        mapRect(-66, 22, 76, 26, '#d7c86d');
+        mapRect(-66, -31, 76, 26, '#d7c86d');
+        mapRect(66, -31, 76, 26, '#d7c86d');
+
+        mapRect(35, 18, 46, 28, '#d88e88');
+        mapRect(78, 25, 28, 12, '#d88e88');
+        mapRect(78, 10, 28, 12, '#d88e88');
+
+        mapRect(-76, 68, 64, 24, '#9fbd8b');
+        mapRect(76, 68, 64, 24, '#9fbd8b');
+        mapRect(0, 70, 62, 32, '#b99acb');
+
+        // Контур всегда остаётся внутри карты.
+        ctx.strokeStyle = '#303a36';
+        ctx.lineWidth = Math.max(2, 0.8 * scale);
+        ctx.strokeRect(left, top, mapW, mapH);
+
+        // Север сверху, угловые подписи стоят внутри контура.
+        ctx.fillStyle = '#17201c';
+        ctx.font = 'bold 13px system-ui, sans-serif';
+        ctx.textBaseline = 'top';
+        ctx.textAlign = 'left';
+        ctx.fillText('СЗ', left + 6, top + 5);
+        ctx.textAlign = 'right';
+        ctx.fillText('СВ', left + mapW - 6, top + 5);
+        ctx.textBaseline = 'bottom';
+        ctx.textAlign = 'left';
+        ctx.fillText('ЮЗ', left + 6, top + mapH - 5);
+        ctx.textAlign = 'right';
+        ctx.fillText('ЮВ', left + mapW - 6, top + mapH - 5);
+
+        ctx.fillStyle = '#17201c';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'bottom';
+        ctx.font = 'bold 14px system-ui, sans-serif';
+        ctx.fillText('СЕВЕР ↑', left + mapW / 2, top - 7);
+      }
+
+      const mapSpan = 210;
       const mapCamera = new THREE.OrthographicCamera(
         -mapSpan * (innerWidth / innerHeight) / 2,
         mapSpan * (innerWidth / innerHeight) / 2,
         mapSpan / 2,
         -mapSpan / 2,
         0.1,
-        400
+        500
       );
-      mapCamera.position.set(0, 180, 0);
+      mapCamera.position.set(0, 220, 0);
       mapCamera.up.set(0, 0, -1);
       mapCamera.lookAt(0, 0, 0);
 
@@ -349,10 +440,6 @@
         mapCamera.updateProjectionMatrix();
       }
 
-      const keys = {};
-      let mapOpen = false;
-      let wasLockedBeforeMap = false;
-
       function openMap() {
         if (mapOpen) {
           closeMap();
@@ -360,12 +447,12 @@
         }
 
         mapOpen = true;
-        wasLockedBeforeMap = controls.isLocked;
+        resumeGameAfterMap = controls.isLocked;
         if (controls.isLocked) controls.unlock();
 
-        camera.layers.disableAll();
-        mapCamera.layers.enableAll();
-        document.querySelector('#crosshair').style.display = 'none';
+        mapOverlay.style.display = 'flex';
+        mapOverlay.setAttribute('aria-hidden', 'false');
+        drawMap();
         mapButton.textContent = 'Вернуться в игру';
       }
 
@@ -373,15 +460,17 @@
         if (!mapOpen) return;
 
         mapOpen = false;
-        document.querySelector('#crosshair').style.display = 'block';
+        mapOverlay.style.display = 'none';
+        mapOverlay.setAttribute('aria-hidden', 'true');
         mapButton.textContent = 'Карта сверху';
 
-        if (wasLockedBeforeMap) controls.lock();
+        if (resumeGameAfterMap) controls.lock();
       }
 
       mapButton.addEventListener('click', openMap);
       mapClose.addEventListener('click', closeMap);
 
+      const keys = {};
       window.addEventListener('keydown', event => {
         if (event.code === 'KeyM') {
           openMap();
@@ -398,6 +487,14 @@
         keys[event.code] = false;
       });
 
+      window.addEventListener('resize', () => {
+        camera.aspect = innerWidth / innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(innerWidth, innerHeight);
+        resizeMapCamera();
+        if (mapOpen) drawMap();
+      });
+
       const clock = new THREE.Clock();
 
       function animate() {
@@ -411,8 +508,8 @@
           if (keys.KeyA || keys.ArrowLeft) controls.moveRight(-speed);
           if (keys.KeyD || keys.ArrowRight) controls.moveRight(speed);
 
-          camera.position.x = THREE.MathUtils.clamp(camera.position.x, -58, 58);
-          camera.position.z = THREE.MathUtils.clamp(camera.position.z, -43, 43);
+          camera.position.x = THREE.MathUtils.clamp(camera.position.x, bounds.minX + 2, bounds.maxX - 2);
+          camera.position.z = THREE.MathUtils.clamp(camera.position.z, bounds.minZ + 2, bounds.maxZ - 2);
           camera.position.y = 1.65;
           renderer.render(scene, camera);
         } else if (mapOpen) {
@@ -422,16 +519,8 @@
         }
       }
 
-      animate();
-
-      window.addEventListener('resize', () => {
-        camera.aspect = innerWidth / innerHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(innerWidth, innerHeight);
-        resizeMapCamera();
-      });
-
       resizeMapCamera();
+      animate();
     } catch (error) {
       errorBox.style.display = 'block';
       errorBox.textContent = 'Ошибка запуска: ' + error.message;
