@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Тюремный блок — 3D</title>
+  <title>Тюрьма — планировка</title>
   <style>
     html, body {
       margin: 0;
@@ -38,6 +38,7 @@
       padding: 8px 11px;
       border-radius: 8px;
       font-size: 13px;
+      line-height: 1.5;
     }
     #crosshair {
       position: fixed;
@@ -72,11 +73,13 @@
 </head>
 <body>
   <div id="panel">
-    <h2>Тюремный блок</h2>
-    <p>10 камер и длинный коридор</p>
+    <h2>Тюрьма — новый проект</h2>
+    <p>Пустое здание по плану · 240 × 180 м</p>
     <button id="start">Войти</button>
   </div>
-  <div id="help">WASD — ходить · мышь — смотреть · E — дверь / щиток · F — кнопка · Esc — освободить курсор</div>
+  <div id="help">
+    WASD — ходить · мышь — смотреть · Shift — быстрее · Esc — освободить курсор
+  </div>
   <div id="crosshair">+</div>
   <div id="error"></div>
   <script type="module">
@@ -87,11 +90,11 @@
 
     try {
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x15191d);
-      scene.fog = new THREE.Fog(0x15191d, 25, 100);
+      scene.background = new THREE.Color(0x171b1e);
+      scene.fog = new THREE.Fog(0x171b1e, 45, 180);
 
-      const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 180);
-      camera.position.set(0, 1.65, 16);
+      const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 260);
+      camera.position.set(0, 1.65, 72);
 
       const renderer = new THREE.WebGLRenderer({ antialias: true });
       renderer.setSize(innerWidth, innerHeight);
@@ -99,861 +102,371 @@
       document.body.appendChild(renderer.domElement);
 
       const controls = new PointerLockControls(camera, document.body);
-      const panel = document.querySelector('#panel');
+      const startPanel = document.querySelector('#panel');
 
       document.querySelector('#start').addEventListener('click', () => {
         if (!controls.isLocked) controls.lock();
       });
-      controls.addEventListener('lock', () => panel.style.display = 'none');
-      controls.addEventListener('unlock', () => panel.style.display = 'block');
+      controls.addEventListener('lock', () => startPanel.style.display = 'none');
+      controls.addEventListener('unlock', () => startPanel.style.display = 'block');
 
-      const ambientLight = new THREE.HemisphereLight(0xc4d0d6, 0x38332d, 1.35);
-      scene.add(ambientLight);
+      const ambient = new THREE.HemisphereLight(0xc8d0d2, 0x353330, 1.3);
+      scene.add(ambient);
 
-      const sunlight = new THREE.DirectionalLight(0xffe6c2, 0.45);
-      sunlight.position.set(-5, 10, 4);
+      const sunlight = new THREE.DirectionalLight(0xffe6c6, 0.45);
+      sunlight.position.set(-80, 120, 45);
       scene.add(sunlight);
 
-      const wall = new THREE.MeshStandardMaterial({ color: 0x777a76, roughness: 0.95 });
-      const floor = new THREE.MeshStandardMaterial({ color: 0x454947, roughness: 1 });
-      const ceilingMaterial = new THREE.MeshStandardMaterial({
-        color: 0x929890,
-        emissive: 0x252a25,
+      const wallMat = new THREE.MeshStandardMaterial({
+        color: 0x747873,
+        roughness: 0.94
+      });
+      const floorMat = new THREE.MeshStandardMaterial({
+        color: 0x414542,
+        roughness: 1
+      });
+      const corridorMat = new THREE.MeshStandardMaterial({
+        color: 0x4b504c,
+        roughness: 1
+      });
+      const yardMat = new THREE.MeshStandardMaterial({
+        color: 0x55584f,
+        roughness: 1
+      });
+      const ceilingMat = new THREE.MeshStandardMaterial({
+        color: 0x898e87,
+        emissive: 0x171a17,
         roughness: 1,
         side: THREE.DoubleSide
       });
-      const metal = new THREE.MeshStandardMaterial({
-        color: 0x353c40,
-        metalness: 0.4,
-        roughness: 0.6
-      });
-      const mattress = new THREE.MeshStandardMaterial({ color: 0x66716c, roughness: 0.9 });
-      const windowMaterial = new THREE.MeshStandardMaterial({
-        color: 0x52636a,
-        emissive: 0x101a1e
-      });
 
-      const lampMaterial = new THREE.MeshStandardMaterial({
-        color: 0xffdf9a,
-        emissive: 0x6a4310,
-        emissiveIntensity: 1
-      });
-      const redLampMaterial = new THREE.MeshStandardMaterial({
-        color: 0xff3030,
-        emissive: 0xff1010,
-        emissiveIntensity: 1.6
-      });
-      const beaconOffMaterial = new THREE.MeshStandardMaterial({
-        color: 0x8b1111,
-        emissive: 0x220000
-      });
-      const beaconOnMaterial = new THREE.MeshStandardMaterial({
-        color: 0xff3030,
-        emissive: 0xff1010,
-        emissiveIntensity: 1.8
-      });
+      const wallHeight = 4;
+      const wallThickness = 0.6;
+      const buildingW = 120;
+      const buildingH = 90;
 
       const solidWalls = [];
-      const doors = [];
-      const guards = [];
-      const roomPositions = [-20, -10, 0, 10, 20];
-      const corridorLength = 50;
-      const corridorEnd = corridorLength / 2;
-      const playerRadius = 0.35;
-      const corridorLamps = [];
-      const beaconLamps = [];
 
-      // Узкий новый коридор и небольшая комната охраны.
-      const branchLength = 24;
-      const branchStartZ = corridorEnd + 0.15;
-      const branchEndZ = branchStartZ + branchLength;
-      const branchWidth = 5;
-      const branchHalfWidth = branchWidth / 2;
-      const branchCenterZ = branchStartZ + branchLength / 2;
-
-      const guardRoomMinX = branchHalfWidth;
-      const guardRoomMaxX = 8.5;
-      const guardRoomMinZ = branchStartZ + 7;
-      const guardRoomMaxZ = branchStartZ + 13;
-      const guardRoomWidth = guardRoomMaxX - guardRoomMinX;
-      const guardRoomLength = guardRoomMaxZ - guardRoomMinZ;
-      const guardRoomCenterX = (guardRoomMinX + guardRoomMaxX) / 2;
-      const guardRoomCenterZ = (guardRoomMinZ + guardRoomMaxZ) / 2;
-
-      // Дверной проём в правой стене нового коридора.
-      const guardDoorWidth = 1.3;
-      const guardDoorHeight = 2.6;
-      const guardDoorZ = guardRoomMinZ + 1.3;
-      const guardDoorMinZ = guardDoorZ - guardDoorWidth / 2;
-      const guardDoorMaxZ = guardDoorZ + guardDoorWidth / 2;
-      const guardWallX = guardRoomMinX;
-      const guardWallThickness = 0.18;
-      let guardDoorOpen = false;
-      let guardDoorTargetZ = guardDoorZ;
-      let guardDoorCurrentZ = guardDoorZ;
-
-      // Щиток.
-      const breakerX = -4.08;
-      const breakerZ = 5;
-      const breakerWidth = 0.86;
-      const breakerHeight = 1.0;
-      const breakerDepth = 0.18;
-      const breakerFrontX = breakerX + breakerDepth / 2;
-      const breakerHingeX = breakerX + breakerWidth / 2;
-      const breakerOpenAngle = -Math.PI / 2;
-      const breakerButtons = [];
-      const buttonMaterials = [];
-      const breakerInterior = new THREE.Group();
-      breakerInterior.visible = false;
-      let breakerOpen = false;
-      let breakerDoorTarget = 0;
-      let emergencyMode = false;
-
-      const breakerDoorPivot = new THREE.Group();
-      breakerDoorPivot.position.set(breakerHingeX, 1.65, breakerZ);
-      scene.add(breakerDoorPivot);
-
-      function box(x, y, z, width, height, depth, material) {
-        const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
+      function addBox(x, y, z, w, h, d, material = wallMat, addCollision = false) {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
         mesh.position.set(x, y, z);
         scene.add(mesh);
+
+        if (addCollision) {
+          solidWalls.push({
+            minX: x - w / 2,
+            maxX: x + w / 2,
+            minZ: z - d / 2,
+            maxZ: z + d / 2
+          });
+        }
+
         return mesh;
       }
 
-      function addSolidWall(x, z, width, depth) {
-        solidWalls.push({
-          minX: x - width / 2,
-          maxX: x + width / 2,
-          minZ: z - depth / 2,
-          maxZ: z + depth / 2
-        });
+      function addFloor(x, z, w, d, material = floorMat) {
+        addBox(x, -0.16, z, w, 0.32, d, material);
       }
 
-      function isBlocked(x, z) {
-        return solidWalls.some(obstacle => {
-          const nearX = THREE.MathUtils.clamp(x, obstacle.minX, obstacle.maxX);
-          const nearZ = THREE.MathUtils.clamp(z, obstacle.minZ, obstacle.maxZ);
-          const dx = x - nearX;
-          const dz = z - nearZ;
-          return dx * dx + dz * dz < playerRadius * playerRadius;
-        });
+      function addCeiling(x, z, w, d) {
+        addBox(x, wallHeight, z, w, 0.3, d, ceilingMat);
       }
 
-      function createDoor(side, z) {
-        const group = new THREE.Group();
-        const barPositions = [];
+      // Стена по оси Z: дверь можно оставить открытой между xStart и xEnd.
+      function wallAlongZ(x, zStart, zEnd, door = null) {
+        if (door && door.center > zStart && door.center < zEnd) {
+          const leftLength = door.center - door.width / 2 - zStart;
+          const rightLength = zEnd - (door.center + door.width / 2);
 
-        for (let i = 0; i < 7; i++) {
-          const barZ = -1.5 + i * 0.5;
-          const bar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.8, 0.08), metal);
-          bar.position.set(0, 1.65, barZ);
-          group.add(bar);
-          barPositions.push(barZ);
-        }
-
-        const bottomBar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 3.1), metal);
-        bottomBar.position.set(0, 0.25, 0);
-        group.add(bottomBar);
-
-        const topBar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 3.1), metal);
-        topBar.position.set(0, 3.05, 0);
-        group.add(topBar);
-
-        group.position.set(side * 4.5, 0, z);
-        scene.add(group);
-
-        const door = {
-          group,
-          side,
-          z,
-          open: false,
-          barPositions,
-          closedZ: z,
-          openZ: z + side * 3.8,
-          currentZ: z,
-          targetZ: z
-        };
-        doors.push(door);
-        return door;
-      }
-
-      // Основной коридор и проход в новый.
-      box(0, -0.15, 0, 9, 0.3, corridorLength, floor);
-      box(0, 4.1, 0, 9, 0.3, corridorLength, ceilingMaterial);
-      box(0, 2, -corridorEnd, 9, 4, 0.3, wall);
-      box(-3, 2, corridorEnd, 3, 4, 0.3, wall);
-      box(3, 2, corridorEnd, 3, 4, 0.3, wall);
-      box(0, 3.5, corridorEnd, 3, 1, 0.3, wall);
-
-      // Новый коридор.
-      box(0, -0.15, branchCenterZ, branchWidth, 0.3, branchLength, floor);
-      box(0, 4.1, branchCenterZ, branchWidth, 0.3, branchLength, ceilingMaterial);
-      box(-branchHalfWidth, 2, branchCenterZ, 0.25, 4, branchLength, wall);
-      box(0, 2, branchEndZ, branchWidth, 4, 0.3, wall);
-
-      // Комната охраны: закрытый периметр и дверь только в стене у коридора.
-      const guardRoomWallMaterial = new THREE.MeshStandardMaterial({
-        color: 0x777a76,
-        roughness: 0.95
-      });
-
-      box(guardRoomCenterX, -0.15, guardRoomCenterZ, guardRoomWidth, 0.3, guardRoomLength, floor);
-      box(guardRoomCenterX, 4.1, guardRoomCenterZ, guardRoomWidth, 0.3, guardRoomLength, ceilingMaterial);
-
-      // Наружная и задняя стены.
-      box(guardRoomMaxX, 2, guardRoomCenterZ, 0.3, 4, guardRoomLength, guardRoomWallMaterial);
-      box(guardRoomCenterX, 2, guardRoomMaxZ, guardRoomWidth, 4, 0.3, guardRoomWallMaterial);
-
-      // Стена комнаты вдоль коридора, разделённая дверным проёмом.
-      box(
-        guardRoomMinX,
-        2,
-        (guardRoomMinZ + guardDoorMinZ) / 2,
-        guardWallThickness,
-        4,
-        guardDoorMinZ - guardRoomMinZ,
-        guardRoomWallMaterial
-      );
-      box(
-        guardRoomMinX,
-        2,
-        (guardDoorMaxZ + guardRoomMaxZ) / 2,
-        guardWallThickness,
-        4,
-        guardRoomMaxZ - guardDoorMaxZ,
-        guardRoomWallMaterial
-      );
-      box(
-        guardRoomMinX,
-        guardDoorHeight + (4 - guardDoorHeight) / 2,
-        guardDoorZ,
-        guardWallThickness,
-        4 - guardDoorHeight,
-        guardDoorWidth,
-        guardRoomWallMaterial
-      );
-
-      // Створка в проёме сдвигается вдоль стены по Z.
-      const guardDoorGroup = new THREE.Group();
-      guardDoorGroup.position.set(guardRoomMinX, 0, guardDoorCurrentZ);
-      scene.add(guardDoorGroup);
-
-      const guardDoorMaterial = new THREE.MeshStandardMaterial({
-        color: 0x343b39,
-        metalness: 0.48,
-        roughness: 0.55
-      });
-      const guardDoorPanel = new THREE.Mesh(
-        new THREE.BoxGeometry(0.12, guardDoorHeight, guardDoorWidth),
-        guardDoorMaterial
-      );
-      guardDoorPanel.position.y = guardDoorHeight / 2;
-      guardDoorGroup.add(guardDoorPanel);
-
-      const guardDoorHandle = new THREE.Mesh(
-        new THREE.BoxGeometry(0.06, 0.25, 0.06),
-        new THREE.MeshStandardMaterial({
-          color: 0x171b19,
-          metalness: 0.6,
-          roughness: 0.4
-        })
-      );
-      guardDoorHandle.position.set(-0.08, 1.35, -guardDoorWidth * 0.3);
-      guardDoorGroup.add(guardDoorHandle);
-
-      // Стол и мониторы охраны внутри комнаты.
-      const deskMaterial = new THREE.MeshStandardMaterial({
-        color: 0x3a403e,
-        metalness: 0.25,
-        roughness: 0.65
-      });
-      const monitorMaterial = new THREE.MeshStandardMaterial({
-        color: 0x101817,
-        emissive: 0x18312d,
-        emissiveIntensity: 0.8,
-        roughness: 0.55
-      });
-
-      box(guardRoomCenterX + 0.8, 0.76, guardRoomCenterZ + 1.45, 1.5, 0.14, 0.6, deskMaterial);
-      box(guardRoomCenterX + 0.2, 0.38, guardRoomCenterZ + 1.45, 0.1, 0.68, 0.1, metal);
-      box(guardRoomCenterX + 1.4, 0.38, guardRoomCenterZ + 1.45, 0.1, 0.68, 0.1, metal);
-
-      for (let i = 0; i < 3; i++) {
-        const monitorX = guardRoomCenterX + 0.35 + i * 0.42;
-        box(monitorX, 1.16, guardRoomCenterZ + 1.3, 0.34, 0.28, 0.06, monitorMaterial);
-        box(monitorX, 0.98, guardRoomCenterZ + 1.34, 0.05, 0.16, 0.05, metal);
-      }
-
-      // Щиток.
-      const breakerCaseMaterial = new THREE.MeshStandardMaterial({
-        color: 0x4c5653,
-        metalness: 0.42,
-        roughness: 0.58
-      });
-      const breakerInsideMaterial = new THREE.MeshStandardMaterial({
-        color: 0x252c29,
-        metalness: 0.18,
-        roughness: 0.78
-      });
-
-      addSolidWall(breakerX, breakerZ, 0.32, 0.96);
-      box(breakerX, 1.65, breakerZ, breakerDepth, breakerHeight, 0.86, breakerCaseMaterial);
-      box(breakerFrontX - 0.015, 1.65, breakerZ, 0.025, 0.88, 0.74, breakerInsideMaterial);
-      scene.add(breakerInterior);
-
-      const panelFace = new THREE.Mesh(
-        new THREE.BoxGeometry(0.035, 0.82, 0.68),
-        new THREE.MeshStandardMaterial({
-          color: 0x303936,
-          metalness: 0.25,
-          roughness: 0.72
-        })
-      );
-      panelFace.position.set(breakerFrontX + 0.005, 1.65, breakerZ);
-      breakerInterior.add(panelFace);
-
-      const breakerIndicatorMaterial = new THREE.MeshStandardMaterial({
-        color: 0x333333,
-        emissive: 0x000000
-      });
-      const breakerIndicator = new THREE.Mesh(
-        new THREE.SphereGeometry(0.035, 14, 12),
-        breakerIndicatorMaterial
-      );
-      breakerIndicator.position.set(breakerFrontX + 0.04, 2.0, breakerZ - 0.29);
-      breakerInterior.add(breakerIndicator);
-
-      const hinge = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.025, 0.025, breakerHeight - 0.08, 12),
-        new THREE.MeshStandardMaterial({
-          color: 0x252b29,
-          metalness: 0.78,
-          roughness: 0.3
-        })
-      );
-      hinge.rotation.z = Math.PI / 2;
-      hinge.position.set(breakerHingeX, 1.65, breakerZ);
-      scene.add(hinge);
-
-      const breakerDoor = new THREE.Mesh(
-        new THREE.BoxGeometry(0.07, breakerHeight, breakerWidth),
-        new THREE.MeshStandardMaterial({
-          color: 0x33303f,
-          metalness: 0.42,
-          roughness: 0.48
-        })
-      );
-      breakerDoor.position.set(-breakerWidth / 2, 0, 0);
-      breakerDoorPivot.add(breakerDoor);
-
-      const doorInset = new THREE.Mesh(
-        new THREE.BoxGeometry(0.018, breakerHeight - 0.12, breakerWidth - 0.12),
-        new THREE.MeshStandardMaterial({
-          color: 0x403b4d,
-          metalness: 0.28,
-          roughness: 0.58
-        })
-      );
-      doorInset.position.set(-breakerWidth / 2 - 0.045, 0, 0);
-      breakerDoorPivot.add(doorInset);
-
-      const breakerHandle = new THREE.Mesh(
-        new THREE.BoxGeometry(0.035, 0.14, 0.1),
-        new THREE.MeshStandardMaterial({
-          color: 0x202321,
-          metalness: 0.65,
-          roughness: 0.35
-        })
-      );
-      breakerHandle.position.set(-breakerWidth + 0.12, 0, 0.04);
-      breakerDoorPivot.add(breakerHandle);
-
-      const warningPlate = new THREE.Mesh(
-        new THREE.BoxGeometry(0.018, 0.2, 0.2),
-        new THREE.MeshStandardMaterial({ color: 0xe4dba7, roughness: 0.72 })
-      );
-      warningPlate.position.set(-breakerWidth / 2 - 0.055, 0.2, 0);
-      breakerDoorPivot.add(warningPlate);
-
-      const warningBolt = new THREE.Mesh(
-        new THREE.BoxGeometry(0.024, 0.12, 0.035),
-        new THREE.MeshStandardMaterial({ color: 0x272a26 })
-      );
-      warningBolt.position.set(-breakerWidth / 2 - 0.07, 0.2, 0);
-      breakerDoorPivot.add(warningBolt);
-
-      // Старые камеры и двери.
-      for (const side of [-1, 1]) {
-        for (const z of roomPositions) {
-          box(side * 4.35, 2, z - 3.25, 0.3, 4, 3.5, wall);
-          box(side * 4.35, 2, z + 3.25, 0.3, 4, 3.5, wall);
-        }
-
-        box(side * 6.1, -0.12, 0, 3.5, 0.25, corridorLength, floor);
-        box(side * 6.1, 4.1, 0, 3.5, 0.3, corridorLength, ceilingMaterial);
-        box(side * 7.85, 2, 0, 0.25, 4, corridorLength, wall);
-
-        for (const z of roomPositions) {
-          const dividerZ = z - 5;
-          if (dividerZ > -corridorEnd + 0.5 && dividerZ < corridorEnd - 0.5) {
-            box(side * 6.1, 2, dividerZ, 3.5, 4, 0.25, wall);
+          if (leftLength > 0) {
+            const centerZ = zStart + leftLength / 2;
+            addBox(x, wallHeight / 2, centerZ, wallThickness, wallHeight, leftLength, wallMat, true);
           }
 
-          createDoor(side, z);
-          box(side * 4.04, 1.45, z - 2.45, 0.06, 0.12, 0.08, metal);
-          box(side * 4.5, 3.55, z, 0.42, 0.16, 0.42, metal);
-
-          const beaconDome = new THREE.Mesh(
-            new THREE.SphereGeometry(0.2, 12, 8),
-            beaconOffMaterial
-          );
-          beaconDome.position.set(side * 4.5, 3.34, z);
-          scene.add(beaconDome);
-
-          const redGlow = new THREE.PointLight(0xff1717, 0.28, 5);
-          redGlow.position.set(side * 4.5, 3.25, z);
-          scene.add(redGlow);
-          beaconLamps.push({ dome: beaconDome, light: redGlow });
-
-          box(side * 6.6, 0.42, z + 1.6, 1.8, 0.32, 2.8, metal);
-          box(side * 6.6, 0.68, z + 1.6, 1.65, 0.18, 2.6, mattress);
-          box(side * 7.68, 2.65, z, 0.08, 0.9, 1.8, windowMaterial);
-          box(side * 7.6, 2.65, z, 0.12, 0.08, 1.9, metal);
-          box(side * 7.6, 2.65, z, 0.12, 0.9, 0.08, metal);
-          box(side * 7.6, 2.65, z - 0.6, 0.12, 0.9, 0.06, metal);
-          box(side * 7.6, 2.65, z + 0.6, 0.12, 0.9, 0.06, metal);
-        }
-      }
-
-      // Светильники основного коридора.
-      for (let i = 0; i < roomPositions.length; i++) {
-        const z = roomPositions[i];
-
-        box(0, 3.94, z, 1.35, 0.16, 0.5, metal);
-
-        const diffuser = box(0, 3.83, z, 1.1, 0.06, 0.34, lampMaterial);
-        const normalLight = new THREE.PointLight(0xffd99a, 1.05, 13, 1.6);
-        normalLight.position.set(0, 3.55, z);
-        scene.add(normalLight);
-
-        const redDiffuser = box(0, 3.83, z, 1.1, 0.06, 0.34, redLampMaterial);
-        redDiffuser.visible = false;
-
-        const emergencyLight = new THREE.PointLight(0xff1717, 0, 14, 1.35);
-        emergencyLight.position.set(0, 3.5, z);
-        scene.add(emergencyLight);
-
-        corridorLamps.push({
-          diffuser,
-          normalLight,
-          redDiffuser,
-          emergencyLight,
-          normalOn: true
-        });
-      }
-
-      const branchLights = [];
-      for (let i = 0; i < 3; i++) {
-        const z = branchStartZ + 4 + i * 7;
-        box(0, 3.94, z, 1.1, 0.14, 0.45, metal);
-        box(0, 3.83, z, 0.9, 0.05, 0.3, lampMaterial);
-
-        const light = new THREE.PointLight(0xffd99a, 0.9, 11, 1.6);
-        light.position.set(0, 3.55, z);
-        scene.add(light);
-        branchLights.push(light);
-      }
-
-      // Кнопки щитка.
-      for (let i = 0; i < corridorLamps.length; i++) {
-        const z = breakerZ - 0.25 + i * 0.125;
-
-        const socket = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.07, 0.07, 0.045, 24),
-          new THREE.MeshStandardMaterial({
-            color: 0x151b18,
-            metalness: 0.7,
-            roughness: 0.34
-          })
-        );
-        socket.rotation.z = Math.PI / 2;
-        socket.position.set(breakerFrontX + 0.045, 1.66, z);
-        breakerInterior.add(socket);
-
-        const buttonMaterial = new THREE.MeshStandardMaterial({
-          color: 0x55b96a,
-          emissive: 0x16351d,
-          emissiveIntensity: 0.65,
-          metalness: 0.22,
-          roughness: 0.25
-        });
-        buttonMaterials.push(buttonMaterial);
-
-        const button = new THREE.Mesh(
-          new THREE.SphereGeometry(0.055, 20, 16),
-          buttonMaterial
-        );
-        button.position.set(breakerFrontX + 0.08, 1.66, z);
-        button.userData.lampIndex = i;
-        breakerInterior.add(button);
-        breakerButtons.push(button);
-      }
-
-      const emergencySocket = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.075, 0.075, 0.045, 24),
-        new THREE.MeshStandardMaterial({
-          color: 0x151b18,
-          metalness: 0.7,
-          roughness: 0.34
-        })
-      );
-      emergencySocket.rotation.z = Math.PI / 2;
-      emergencySocket.position.set(breakerFrontX + 0.045, 1.66, breakerZ + 0.36);
-      breakerInterior.add(emergencySocket);
-
-      const emergencyButtonMaterial = new THREE.MeshStandardMaterial({
-        color: 0xb52a2a,
-        emissive: 0x4a0909,
-        emissiveIntensity: 0.7,
-        metalness: 0.18,
-        roughness: 0.25
-      });
-      const emergencyButton = new THREE.Mesh(
-        new THREE.SphereGeometry(0.06, 20, 16),
-        emergencyButtonMaterial
-      );
-      emergencyButton.position.set(breakerFrontX + 0.08, 1.66, breakerZ + 0.36);
-      emergencyButton.userData.emergencySwitch = true;
-      breakerInterior.add(emergencyButton);
-
-      const emergencyRing = new THREE.Mesh(
-        new THREE.TorusGeometry(0.075, 0.01, 8, 24),
-        new THREE.MeshStandardMaterial({
-          color: 0xb2bcb5,
-          metalness: 0.7,
-          roughness: 0.3
-        })
-      );
-      emergencyRing.position.set(breakerFrontX + 0.085, 1.66, breakerZ + 0.36);
-      emergencyRing.rotation.y = Math.PI / 2;
-      breakerInterior.add(emergencyRing);
-
-      function createGuard(x, startZ, endZ, speed, phase) {
-        const guard = new THREE.Group();
-        guard.position.set(x, 0, startZ);
-        scene.add(guard);
-
-        const uniform = new THREE.MeshStandardMaterial({ color: 0x17263b, roughness: 0.82 });
-        const uniformLight = new THREE.MeshStandardMaterial({ color: 0x263b58, roughness: 0.78 });
-        const skin = new THREE.MeshStandardMaterial({ color: 0xc58b66, roughness: 0.9 });
-        const boots = new THREE.MeshStandardMaterial({ color: 0x111416, roughness: 0.8 });
-        const badge = new THREE.MeshStandardMaterial({ color: 0xc7ad69, metalness: 0.55, roughness: 0.4 });
-        const dark = new THREE.MeshStandardMaterial({ color: 0x191b1d, roughness: 0.85 });
-
-        function part(parent, geometry, material, xPos, yPos, zPos) {
-          const mesh = new THREE.Mesh(geometry, material);
-          mesh.position.set(xPos, yPos, zPos);
-          parent.add(mesh);
-          return mesh;
-        }
-
-        const leftLeg = new THREE.Group();
-        leftLeg.position.set(-0.13, 0.98, 0);
-        guard.add(leftLeg);
-        part(leftLeg, new THREE.BoxGeometry(0.19, 0.62, 0.21), uniform, 0, -0.31, 0);
-        part(leftLeg, new THREE.BoxGeometry(0.21, 0.12, 0.3), boots, 0, -0.62, -0.035);
-
-        const rightLeg = new THREE.Group();
-        rightLeg.position.set(0.13, 0.98, 0);
-        guard.add(rightLeg);
-        part(rightLeg, new THREE.BoxGeometry(0.19, 0.62, 0.21), uniform, 0, -0.31, 0);
-        part(rightLeg, new THREE.BoxGeometry(0.21, 0.12, 0.3), boots, 0, -0.62, -0.035);
-
-        part(guard, new THREE.BoxGeometry(0.58, 0.68, 0.32), uniform, 0, 1.34, 0);
-        part(guard, new THREE.BoxGeometry(0.62, 0.12, 0.34), uniformLight, 0, 1.65, 0);
-        part(guard, new THREE.BoxGeometry(0.56, 0.1, 0.34), boots, 0, 0.99, 0);
-        part(guard, new THREE.BoxGeometry(0.08, 0.12, 0.025), badge, 0.17, 1.43, -0.17);
-
-        const leftArm = new THREE.Group();
-        leftArm.position.set(-0.34, 1.58, 0);
-        guard.add(leftArm);
-        part(leftArm, new THREE.BoxGeometry(0.16, 0.52, 0.18), uniform, 0, -0.25, 0);
-        part(leftArm, new THREE.SphereGeometry(0.075, 12, 10), skin, 0, -0.54, -0.015);
-
-        const rightArm = new THREE.Group();
-        rightArm.position.set(0.34, 1.58, 0);
-        guard.add(rightArm);
-        part(rightArm, new THREE.BoxGeometry(0.16, 0.52, 0.18), uniform, 0, -0.25, 0);
-        part(rightArm, new THREE.SphereGeometry(0.075, 12, 10), skin, 0, -0.54, -0.015);
-
-        part(guard, new THREE.CylinderGeometry(0.07, 0.07, 0.13, 12), skin, 0, 1.76, 0);
-        part(guard, new THREE.SphereGeometry(0.17, 16, 14), skin, 0, 1.96, 0);
-        part(guard, new THREE.CylinderGeometry(0.19, 0.18, 0.1, 16), uniform, 0, 2.12, 0);
-        part(guard, new THREE.BoxGeometry(0.32, 0.035, 0.2), uniform, 0, 2.11, -0.06);
-        part(guard, new THREE.BoxGeometry(0.065, 0.065, 0.025), badge, 0, 2.13, -0.17);
-        part(guard, new THREE.BoxGeometry(0.07, 0.02, 0.014), dark, -0.06, 1.98, -0.16);
-        part(guard, new THREE.BoxGeometry(0.07, 0.02, 0.014), dark, 0.06, 1.98, -0.16);
-        part(guard, new THREE.BoxGeometry(0.09, 0.018, 0.015), dark, 0, 1.92, -0.17);
-
-        return {
-          group: guard,
-          leftLeg,
-          rightLeg,
-          leftArm,
-          rightArm,
-          startZ,
-          endZ,
-          speed,
-          direction: startZ < endZ ? 1 : -1,
-          walkTime: phase
-        };
-      }
-
-      guards.push(createGuard(-1.35, -16, 16, 1.15, 0));
-      guards.push(createGuard(1.35, 16, -16, 0.95, Math.PI));
-
-      function isNearBreaker() {
-        return Math.hypot(
-          camera.position.x - breakerX,
-          camera.position.z - breakerZ
-        ) < 2;
-      }
-
-      function isNearGuardDoor() {
-        return Math.hypot(
-          camera.position.x - guardRoomMinX,
-          camera.position.z - guardDoorCurrentZ
-        ) < 2.2;
-      }
-
-      function rebuildCollisions() {
-        solidWalls.length = 0;
-
-        addSolidWall(0, -corridorEnd, 9, 0.3);
-        addSolidWall(-3, corridorEnd, 3, 0.3);
-        addSolidWall(3, corridorEnd, 3, 0.3);
-        addSolidWall(breakerX, breakerZ, 0.32, 0.96);
-
-        addSolidWall(-branchHalfWidth, branchCenterZ, 0.25, branchLength);
-        addSolidWall(
-          branchHalfWidth,
-          (branchStartZ + guardDoorMinZ) / 2,
-          0.25,
-          guardDoorMinZ - branchStartZ
-        );
-        addSolidWall(
-          branchHalfWidth,
-          (guardDoorMaxZ + branchEndZ) / 2,
-          0.25,
-          branchEndZ - guardDoorMaxZ
-        );
-        addSolidWall(0, branchEndZ, branchWidth, 0.3);
-
-        // Периметр комнаты и её единственный дверной проём.
-        addSolidWall(guardRoomMaxX, guardRoomCenterZ, 0.3, guardRoomLength);
-        addSolidWall(guardRoomCenterX, guardRoomMaxZ, guardRoomWidth, 0.3);
-
-        addSolidWall(
-          guardWallX,
-          (guardRoomMinZ + guardDoorMinZ) / 2,
-          guardWallThickness,
-          guardDoorMinZ - guardRoomMinZ
-        );
-        addSolidWall(
-          guardWallX,
-          (guardDoorMaxZ + guardRoomMaxZ) / 2,
-          guardWallThickness,
-          guardRoomMaxZ - guardDoorMaxZ
-        );
-
-        if (!guardDoorOpen) {
-          addSolidWall(guardWallX, guardDoorCurrentZ, guardWallThickness, guardDoorWidth);
-        }
-
-        // Старые камеры.
-        for (const side of [-1, 1]) {
-          for (const z of roomPositions) {
-            addSolidWall(side * 4.35, z - 3.25, 0.3, 3.5);
-            addSolidWall(side * 4.35, z + 3.25, 0.3, 3.5);
+          if (rightLength > 0) {
+            const centerZ = door.center + door.width / 2 + rightLength / 2;
+            addBox(x, wallHeight / 2, centerZ, wallThickness, wallHeight, rightLength, wallMat, true);
           }
 
-          addSolidWall(side * 7.85, 0, 0.25, corridorLength);
-
-          for (const z of roomPositions) {
-            const dividerZ = z - 5;
-            if (dividerZ > -corridorEnd + 0.5 && dividerZ < corridorEnd - 0.5) {
-              addSolidWall(side * 6.1, dividerZ, 3.5, 0.25);
-            }
+          const headerHeight = wallHeight - door.height;
+          if (headerHeight > 0) {
+            addBox(
+              x,
+              door.height + headerHeight / 2,
+              door.center,
+              wallThickness,
+              headerHeight,
+              door.width,
+              wallMat,
+              true
+            );
           }
-        }
-
-        for (const door of doors) {
-          if (!door.open) {
-            for (const barZ of door.barPositions) {
-              addSolidWall(
-                door.group.position.x,
-                door.group.position.z + barZ,
-                0.08,
-                0.08
-              );
-            }
-          }
-        }
-      }
-
-      rebuildCollisions();
-
-      function updateLampVisuals(lamp) {
-        if (emergencyMode) {
-          lamp.normalLight.intensity = 0;
-          lamp.emergencyLight.intensity = lamp.normalOn ? 1.6 : 0;
-          lamp.diffuser.visible = false;
-          lamp.redDiffuser.visible = lamp.normalOn;
         } else {
-          lamp.normalLight.intensity = lamp.normalOn ? 1.05 : 0;
-          lamp.emergencyLight.intensity = 0;
-          lamp.diffuser.visible = lamp.normalOn;
-          lamp.redDiffuser.visible = false;
+          const length = zEnd - zStart;
+          addBox(x, wallHeight / 2, zStart + length / 2, wallThickness, wallHeight, length, wallMat, true);
         }
       }
 
-      function updateButtonAppearance(index) {
-        const isOn = corridorLamps[index].normalOn;
-        buttonMaterials[index].color.setHex(isOn ? 0x55b96a : 0x414946);
-        buttonMaterials[index].emissive.setHex(isOn ? 0x16351d : 0x080a09);
-        buttonMaterials[index].emissiveIntensity = isOn ? 0.65 : 0.12;
+      // Стена по оси X: опциональный дверной проём.
+      function wallAlongX(xStart, xEnd, z, door = null) {
+        if (door && door.center > xStart && door.center < xEnd) {
+          const leftLength = door.center - door.width / 2 - xStart;
+          const rightLength = xEnd - (door.center + door.width / 2);
+
+          if (leftLength > 0) {
+            addBox(
+              xStart + leftLength / 2,
+              wallHeight / 2,
+              z,
+              leftLength,
+              wallHeight,
+              wallThickness,
+              wallMat,
+              true
+            );
+          }
+
+          if (rightLength > 0) {
+            addBox(
+              door.center + door.width / 2 + rightLength / 2,
+              wallHeight / 2,
+              z,
+              rightLength,
+              wallHeight,
+              wallThickness,
+              wallMat,
+              true
+            );
+          }
+
+          const headerHeight = wallHeight - door.height;
+          if (headerHeight > 0) {
+            addBox(
+              door.center,
+              door.height + headerHeight / 2,
+              z,
+              door.width,
+              headerHeight,
+              wallThickness,
+              wallMat,
+              true
+            );
+          }
+        } else {
+          const length = xEnd - xStart;
+          addBox(xStart + length / 2, wallHeight / 2, z, length, wallHeight, wallThickness, wallMat, true);
+        }
       }
 
-      function toggleEmergencyMode() {
-        emergencyMode = !emergencyMode;
+      // Оболочка главного здания: общий холл занимает центральный проход.
+      addFloor(0, 0, buildingW, buildingH);
+      addCeiling(0, 0, buildingW, buildingH);
 
-        ambientLight.intensity = emergencyMode ? 0.42 : 1.35;
-        sunlight.intensity = emergencyMode ? 0 : 0.45;
+      const outerX = buildingW / 2;
+      const outerZ = buildingH / 2;
 
-        for (const lamp of corridorLamps) {
-          updateLampVisuals(lamp);
-        }
-        for (const light of branchLights) {
-          light.color.setHex(emergencyMode ? 0xff2929 : 0xffd99a);
-        }
+      wallAlongZ(-outerX, -outerZ, outerZ);
+      wallAlongZ(outerX, -outerZ, outerZ);
 
-        for (const beacon of beaconLamps) {
-          beacon.dome.material = emergencyMode ? beaconOnMaterial : beaconOffMaterial;
-          beacon.light.intensity = emergencyMode ? 0.85 : 0.28;
-        }
+      // Южный входной блок с центральной дверью.
+      const entranceX1 = -22;
+      const entranceX2 = 22;
+      const entranceZ1 = -70;
+      const entranceZ2 = -45;
+      const entranceDoor = { center: 0, width: 4, height: 3.2 };
 
-        emergencyButtonMaterial.color.setHex(emergencyMode ? 0xff3636 : 0xb52a2a);
-        emergencyButtonMaterial.emissive.setHex(emergencyMode ? 0xc01818 : 0x4a0909);
-        breakerIndicatorMaterial.emissive.setHex(emergencyMode ? 0xff0000 : 0x000000);
+      addFloor(0, -57.5, 44, 25);
+      addCeiling(0, -57.5, 44, 25);
+      wallAlongZ(entranceX1, entranceZ1, entranceZ2);
+      wallAlongZ(entranceX2, entranceZ1, entranceZ2);
+      wallAlongX(entranceX1, entranceX2, entranceZ1);
+      wallAlongX(entranceX1, entranceX2, entranceZ2, entranceDoor);
+
+      // Центральная ось и поперечные коридоры.
+      // Главный коридор идёт с юга на север.
+      const mainHallW = 12;
+      const mainHallX1 = -mainHallW / 2;
+      const mainHallX2 = mainHallW / 2;
+      wallAlongZ(mainHallX1, -45, 45);
+      wallAlongZ(mainHallX2, -45, 45);
+
+      // Поперечные коридоры соединяют жилые блоки и верхнюю зону.
+      const crossHallDepth = 8;
+      const crossHallYs = [-28, 0, 25, 45];
+
+      for (const z of crossHallYs) {
+        addFloor(0, z, buildingW, crossHallDepth, corridorMat);
+        addCeiling(0, z, buildingW, crossHallDepth);
       }
 
-      function toggleSelectedButton() {
-        if (!breakerOpen || !isNearBreaker()) return;
+      // Жилые блоки A, B и C: пустые помещения, без мебели и камерных деталей.
+      const blocks = [
+        { name: 'Жилой блок A', x1: -58, x2: -14, z1: 5, z2: 40 },
+        { name: 'Жилой блок B', x1: -58, x2: -14, z1: -40, z2: -5 },
+        { name: 'Жилой блок C', x1: 14, x2: 58, z1: -40, z2: -5 }
+      ];
 
-        const direction = new THREE.Vector3();
-        camera.getWorldDirection(direction);
+      for (const block of blocks) {
+        const width = block.x2 - block.x1;
+        const depth = block.z2 - block.z1;
+        const cx = (block.x1 + block.x2) / 2;
+        const cz = (block.z1 + block.z2) / 2;
 
-        const raycaster = new THREE.Raycaster(camera.position, direction, 0, 3.5);
-        const hits = raycaster.intersectObjects(
-          breakerButtons.concat([emergencyButton]),
-          false
+        addFloor(cx, cz, width, depth);
+        addCeiling(cx, cz, width, depth);
+
+        // Периметр блока с открытым входом к ближайшему поперечному коридору.
+        wallAlongZ(block.x1, block.z1, block.z2);
+        wallAlongZ(block.x2, block.z1, block.z2);
+
+        const entranceZ = block.z1 < 0 ? -5 : 5;
+        wallAlongX(block.x1, block.x2, block.z1, {
+          center: entranceZ,
+          width: 4,
+          height: 3.2
+        });
+        wallAlongX(block.x1, block.x2, block.z2);
+      }
+
+      // Охрана у центральной оси: закрытая комната и два боковых поста.
+      const security = {
+        x1: 8,
+        x2: 38,
+        z1: 2,
+        z2: 27,
+        doorZ: 5,
+        doorWidth: 4
+      };
+      const securityCX = (security.x1 + security.x2) / 2;
+      const securityCZ = (security.z1 + security.z2) / 2;
+      const securityWidth = security.x2 - security.x1;
+      const securityDepth = security.z2 - security.z1;
+
+      addFloor(securityCX, securityCZ, securityWidth, securityDepth);
+      addCeiling(securityCX, securityCZ, securityWidth, securityDepth);
+      wallAlongZ(security.x2, security.z1, security.z2);
+      wallAlongX(security.x1, security.x2, security.z2);
+
+      wallAlongX(security.x1, security.x2, security.z1, {
+        center: security.doorZ,
+        width: security.doorWidth,
+        height: 3.1
+      });
+
+      // Стены по сторонам комнаты охраны; открытые соединения с поперечными коридорами.
+      wallAlongZ(security.x1, security.z1, security.doorZ - security.doorWidth / 2);
+      wallAlongZ(security.x1, security.doorZ + security.doorWidth / 2, security.z2);
+
+      // Посты охраны — простые пустые блоки справа от комнаты.
+      function createGuardPost(x1, x2, z1, z2) {
+        const w = x2 - x1;
+        const d = z2 - z1;
+        const cx = (x1 + x2) / 2;
+        const cz = (z1 + z2) / 2;
+
+        addFloor(cx, cz, w, d);
+        addCeiling(cx, cz, w, d);
+        wallAlongZ(x2, z1, z2);
+        wallAlongX(x1, x2, z1);
+        wallAlongX(x1, x2, z2);
+      }
+
+      createGuardPost(38, 58, 2, 13);
+      createGuardPost(38, 58, 15, 27);
+
+      // Верхний служебный пояс: столовая, кухня, медпункт, душевые,
+      // склад, мастерская, персонал и технический проход — пустые объёмы.
+      const serviceZ1 = 47;
+      const serviceZ2 = 70;
+      const serviceDepth = serviceZ2 - serviceZ1;
+      const serviceCenterZ = (serviceZ1 + serviceZ2) / 2;
+
+      const serviceRooms = [
+        { x1: -58, x2: -32, z1: serviceZ1, z2: serviceZ2 },
+        { x1: -30, x2: -4, z1: serviceZ1, z2: serviceZ2 },
+        { x1: 4, x2: 30, z1: serviceZ1, z2: serviceZ2 },
+        { x1: 32, x2: 58, z1: serviceZ1, z2: serviceZ2 }
+      ];
+
+      for (const room of serviceRooms) {
+        const w = room.x2 - room.x1;
+        const d = room.z2 - room.z1;
+        const cx = (room.x1 + room.x2) / 2;
+        const cz = (room.z1 + room.z2) / 2;
+
+        addFloor(cx, cz, w, d);
+        addCeiling(cx, cz, w, d);
+        wallAlongZ(room.x1, room.z1, room.z2);
+        wallAlongZ(room.x2, room.z1, room.z2);
+        wallAlongX(room.x1, room.x2, room.z2);
+      }
+
+      // Прогулочный двор наверху плана, обнесённый стенами.
+      const yard = { x1: -44, x2: 44, z1: 78, z2: 108 };
+      const yardCX = (yard.x1 + yard.x2) / 2;
+      const yardCZ = (yard.z1 + yard.z2) / 2;
+
+      addFloor(yardCX, yardCZ, yard.x2 - yard.x1, yard.z2 - yard.z1, yardMat);
+      wallAlongZ(yard.x1, yard.z1, yard.z2);
+      wallAlongZ(yard.x2, yard.z1, yard.z2);
+      wallAlongX(yard.x1, yard.x2, yard.z2);
+
+      // Небольшой проход из служебной зоны во двор.
+      wallAlongX(yard.x1, yard.x2, yard.z1, {
+        center: 0,
+        width: 5,
+        height: 3.2
+      });
+
+      // Верхний переход от центральной оси к служебной зоне и двору.
+      addFloor(0, 59, 12, 24, corridorMat);
+      addCeiling(0, 59, 12, 24);
+      wallAlongZ(-6, 47, 70);
+      wallAlongZ(6, 47, 70);
+
+      // Стены и коллизии комнаты охраны, постов, служебных комнат и двора
+      // добавлены функциями wallAlongX/wallAlongZ при создании.
+
+      // Свет в коридорах и дворе.
+      const corridorLights = [];
+      for (const z of [-35, -15, 10, 35, 55, 68]) {
+        const fixture = new THREE.Mesh(
+          new THREE.BoxGeometry(1.8, 0.16, 0.55),
+          metal
         );
+        fixture.position.set(0, 3.84, z);
+        scene.add(fixture);
 
-        if (hits.length === 0) return;
+        const diffuser = new THREE.Mesh(
+          new THREE.BoxGeometry(1.45, 0.06, 0.32),
+          lampMaterial
+        );
+        diffuser.position.set(0, 3.72, z);
+        scene.add(diffuser);
 
-        const hit = hits[0].object;
-
-        if (hit.userData.emergencySwitch) {
-          toggleEmergencyMode();
-          return;
-        }
-
-        const index = hit.userData.lampIndex;
-        if (!Number.isInteger(index)) return;
-
-        corridorLamps[index].normalOn = !corridorLamps[index].normalOn;
-        updateLampVisuals(corridorLamps[index]);
-        updateButtonAppearance(index);
+        const light = new THREE.PointLight(0xffd99a, 0.9, 18, 1.5);
+        light.position.set(0, 3.45, z);
+        scene.add(light);
+        corridorLights.push(light);
       }
+
+      // Простой указатель ориентации в начале.
+      const startMarker = new THREE.Mesh(
+        new THREE.BoxGeometry(2.2, 0.08, 0.5),
+        new THREE.MeshStandardMaterial({ color: 0x9aa49c, roughness: 0.8 })
+      );
+      startMarker.position.set(0, 0.02, -62);
+      scene.add(startMarker);
 
       const keys = {};
-
       window.addEventListener('keydown', event => {
         keys[event.code] = true;
-
-        if (event.code === 'KeyE' && controls.isLocked && !event.repeat) {
-          if (isNearBreaker()) {
-            breakerOpen = !breakerOpen;
-            breakerDoorTarget = breakerOpen ? breakerOpenAngle : 0;
-            breakerInterior.visible = breakerOpen;
-            return;
-          }
-
-          if (isNearGuardDoor()) {
-            guardDoorOpen = !guardDoorOpen;
-            guardDoorTargetZ = guardDoorOpen ? guardDoorOpenZ : guardDoorClosedZ;
-            rebuildCollisions();
-            return;
-          }
-
-          let nearestDoor = null;
-          let nearestDistance = 2.5;
-
-          for (const door of doors) {
-            const distance = Math.hypot(
-              camera.position.x - door.side * 4.5,
-              camera.position.z - door.z
-            );
-            if (distance < nearestDistance) {
-              nearestDoor = door;
-              nearestDistance = distance;
-            }
-          }
-
-          if (nearestDoor) {
-            nearestDoor.open = !nearestDoor.open;
-            nearestDoor.targetZ = nearestDoor.open ? nearestDoor.openZ : nearestDoor.closedZ;
-            rebuildCollisions();
-          }
-        }
-
-        if (event.code === 'KeyF' && controls.isLocked && !event.repeat && breakerOpen) {
-          toggleSelectedButton();
-        }
       });
-
       window.addEventListener('keyup', event => {
         keys[event.code] = false;
       });
 
       const clock = new THREE.Clock();
-
-      function animateGuards(delta) {
-        for (const guard of guards) {
-          const low = Math.min(guard.startZ, guard.endZ);
-          const high = Math.max(guard.startZ, guard.endZ);
-
-          guard.group.position.z += guard.direction * guard.speed * delta;
-
-          if (guard.group.position.z >= high) {
-            guard.group.position.z = high;
-            guard.direction = -1;
-          } else if (guard.group.position.z <= low) {
-            guard.group.position.z = low;
-            guard.direction = 1;
-          }
-
-          guard.group.rotation.y = guard.direction > 0 ? Math.PI : 0;
-
-          guard.walkTime += delta * 7;
-          const stride = Math.sin(guard.walkTime) * 0.38;
-          guard.leftLeg.rotation.x = stride;
-          guard.rightLeg.rotation.x = -stride;
-          guard.leftArm.rotation.x = -stride * 0.65;
-          guard.rightArm.rotation.x = stride * 0.65;
-          guard.group.position.y = Math.abs(Math.sin(guard.walkTime * 2)) * 0.035;
-        }
-      }
 
       function animate() {
         requestAnimationFrame(animate);
@@ -962,15 +475,15 @@
         if (controls.isLocked) {
           const oldX = camera.position.x;
           const oldZ = camera.position.z;
-          const speed = 4 * delta;
+          const speed = (keys.ShiftLeft || keys.ShiftRight ? 7 : 4) * delta;
 
           if (keys.KeyW || keys.ArrowUp) controls.moveForward(speed);
           if (keys.KeyS || keys.ArrowDown) controls.moveForward(-speed);
           if (keys.KeyA || keys.ArrowLeft) controls.moveRight(-speed);
           if (keys.KeyD || keys.ArrowRight) controls.moveRight(speed);
 
-          const targetX = THREE.MathUtils.clamp(camera.position.x, -7.5, 7.5);
-          const targetZ = THREE.MathUtils.clamp(camera.position.z, -corridorEnd + 1, branchEndZ - 1);
+          const targetX = THREE.MathUtils.clamp(camera.position.x, -65, 65);
+          const targetZ = THREE.MathUtils.clamp(camera.position.z, -75, 112);
 
           if (isBlocked(targetX, oldZ)) camera.position.x = oldX;
           else camera.position.x = targetX;
@@ -981,40 +494,6 @@
           camera.position.y = 1.65;
         }
 
-        const hingeDifference = breakerDoorTarget - breakerDoorPivot.rotation.y;
-        if (Math.abs(hingeDifference) > 0.005) {
-          breakerDoorPivot.rotation.y += hingeDifference * Math.min(1, delta * 4);
-        } else {
-          breakerDoorPivot.rotation.y = breakerDoorTarget;
-        }
-
-        const guardDoorDifference = guardDoorTargetZ - guardDoorCurrentZ;
-        if (Math.abs(guardDoorDifference) > 0.005) {
-          guardDoorCurrentZ += guardDoorDifference * Math.min(1, delta * 5);
-          guardDoorGroup.position.z = guardDoorCurrentZ;
-        } else {
-          guardDoorCurrentZ = guardDoorTargetZ;
-          guardDoorGroup.position.z = guardDoorCurrentZ;
-        }
-
-        let doorsMoved = false;
-
-        for (const door of doors) {
-          const difference = door.targetZ - door.currentZ;
-
-          if (Math.abs(difference) > 0.005) {
-            door.currentZ += difference * Math.min(1, delta * 4);
-            door.group.position.z = door.currentZ;
-            doorsMoved = true;
-          } else {
-            door.currentZ = door.targetZ;
-            door.group.position.z = door.currentZ;
-          }
-        }
-
-        animateGuards(delta);
-
-        if (doorsMoved) rebuildCollisions();
         renderer.render(scene, camera);
       }
 
