@@ -727,21 +727,31 @@ guardRoomWallMaterial
         );
         addSolidWall(0, branchEndZ, branchWidth, 0.3);
 
-        // Комната охраны: стены и дверной проём.
-        addSolidWall(guardRoomMaxX, guardRoomCenterZ, 0.3, guardRoomLength);
-        addSolidWall(guardRoomCenterX, guardRoomMaxZ, guardRoomWidth, 0.3);
-        addSolidWall(
-          guardRoomMinX,
-          (guardRoomMinZ + guardDoorMinZ) / 2,
-          0.18,
-          guardDoorMinZ - guardRoomMinZ
-        );
-        addSolidWall(
-          guardRoomMinX,
-          (guardDoorMaxZ + guardRoomMaxZ) / 2,
-          0.18,
-          guardRoomMaxZ - guardDoorMaxZ
-        );
+       // Стены комнаты охраны; проём не блокируется простенками.
+addSolidWall(guardRoomMaxX, guardRoomCenterZ, 0.3, guardRoomLength);
+addSolidWall(guardRoomCenterX, guardRoomMaxZ, guardRoomWidth, 0.3);
+addSolidWall(
+guardRoomMinX,
+(guardRoomMinZ + guardDoorMinZ) / 2,
+guardWallThickness,
+guardDoorMinZ - guardRoomMinZ
+);
+addSolidWall(
+guardRoomMinX,
+(guardDoorMaxZ + guardRoomMaxZ) / 2,
+guardWallThickness,
+guardRoomMaxZ - guardDoorMaxZ
+);
+addSolidWall(
+guardRoomMinX,
+(guardDoorHeight + 4) / 2,
+guardWallThickness,
+guardDoorWidth
+);
+// Закрытая дверь добавляется как преграда в точном проёме.
+if (!guardDoorOpen) {
+addSolidWall(guardRoomMinX, guardDoorZ, guardWallThickness, guardDoorWidth);
+}
 
         // Внутренние перегородки комнаты.
         addSolidWall(
