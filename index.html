@@ -3,14 +3,14 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Тюрьма — планировка</title>
+  <title>Тюрьма — пустая основа</title>
   <style>
     html, body {
       margin: 0;
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: #15191d;
+      background: #222622;
       font-family: system-ui, sans-serif;
     }
     canvas { display: block; }
@@ -73,15 +73,14 @@
 </head>
 <body>
   <div id="panel">
-    <h2>Тюрьма — новый проект</h2>
-    <p>Пустое здание по плану · 240 × 180 м</p>
+    <h2>Пустая основа тюрьмы</h2>
+    <p>Ровный пол 240 × 180 м</p>
     <button id="start">Войти</button>
   </div>
-  <div id="help">
-    WASD — ходить · мышь — смотреть · Shift — быстрее · Esc — освободить курсор
-  </div>
+  <div id="help">WASD — ходить · мышь — смотреть · Shift — быстрее · Esc — освободить курсор</div>
   <div id="crosshair">+</div>
   <div id="error"></div>
+
   <script type="module">
     import * as THREE from 'three';
     import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
@@ -91,9 +90,8 @@
     try {
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(0x171b1e);
-      scene.fog = new THREE.Fog(0x171b1e, 45, 180);
 
-      const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 260);
+      const camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 500);
       camera.position.set(0, 1.65, 72);
 
       const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -102,366 +100,44 @@
       document.body.appendChild(renderer.domElement);
 
       const controls = new PointerLockControls(camera, document.body);
-      const startPanel = document.querySelector('#panel');
+      const panel = document.querySelector('#panel');
 
       document.querySelector('#start').addEventListener('click', () => {
         if (!controls.isLocked) controls.lock();
       });
-      controls.addEventListener('lock', () => startPanel.style.display = 'none');
-      controls.addEventListener('unlock', () => startPanel.style.display = 'block');
+      controls.addEventListener('lock', () => {
+        panel.style.display = 'none';
+      });
+      controls.addEventListener('unlock', () => {
+        panel.style.display = 'block';
+      });
 
-      const ambient = new THREE.HemisphereLight(0xc8d0d2, 0x353330, 1.3);
-      scene.add(ambient);
+      scene.add(new THREE.HemisphereLight(0xc8d0d2, 0x353330, 1.4));
 
-      const sunlight = new THREE.DirectionalLight(0xffe6c6, 0.45);
+      const sunlight = new THREE.DirectionalLight(0xffe6c6, 0.55);
       sunlight.position.set(-80, 120, 45);
       scene.add(sunlight);
 
-      const wallMat = new THREE.MeshStandardMaterial({
-        color: 0x747873,
-        roughness: 0.94
-      });
-      const floorMat = new THREE.MeshStandardMaterial({
+      // Одна плоская основа 240 × 180 м, без стен и других объектов.
+      const groundMaterial = new THREE.MeshStandardMaterial({
         color: 0x414542,
         roughness: 1
       });
-      const corridorMat = new THREE.MeshStandardMaterial({
-        color: 0x4b504c,
-        roughness: 1
-      });
-      const yardMat = new THREE.MeshStandardMaterial({
-        color: 0x55584f,
-        roughness: 1
-      });
-      const ceilingMat = new THREE.MeshStandardMaterial({
-        color: 0x898e87,
-        emissive: 0x171a17,
-        roughness: 1,
-        side: THREE.DoubleSide
-      });
 
-      const wallHeight = 4;
-      const wallThickness = 0.6;
-      const buildingW = 120;
-      const buildingH = 90;
-
-      const solidWalls = [];
-
-      function addBox(x, y, z, w, h, d, material = wallMat, addCollision = false) {
-        const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
-        mesh.position.set(x, y, z);
-        scene.add(mesh);
-
-        if (addCollision) {
-          solidWalls.push({
-            minX: x - w / 2,
-            maxX: x + w / 2,
-            minZ: z - d / 2,
-            maxZ: z + d / 2
-          });
-        }
-
-        return mesh;
-      }
-
-      function addFloor(x, z, w, d, material = floorMat) {
-        addBox(x, -0.16, z, w, 0.32, d, material);
-      }
-
-      function addCeiling(x, z, w, d) {
-        addBox(x, wallHeight, z, w, 0.3, d, ceilingMat);
-      }
-
-      // Стена по оси Z: дверь можно оставить открытой между xStart и xEnd.
-      function wallAlongZ(x, zStart, zEnd, door = null) {
-        if (door && door.center > zStart && door.center < zEnd) {
-          const leftLength = door.center - door.width / 2 - zStart;
-          const rightLength = zEnd - (door.center + door.width / 2);
-
-          if (leftLength > 0) {
-            const centerZ = zStart + leftLength / 2;
-            addBox(x, wallHeight / 2, centerZ, wallThickness, wallHeight, leftLength, wallMat, true);
-          }
-
-          if (rightLength > 0) {
-            const centerZ = door.center + door.width / 2 + rightLength / 2;
-            addBox(x, wallHeight / 2, centerZ, wallThickness, wallHeight, rightLength, wallMat, true);
-          }
-
-          const headerHeight = wallHeight - door.height;
-          if (headerHeight > 0) {
-            addBox(
-              x,
-              door.height + headerHeight / 2,
-              door.center,
-              wallThickness,
-              headerHeight,
-              door.width,
-              wallMat,
-              true
-            );
-          }
-        } else {
-          const length = zEnd - zStart;
-          addBox(x, wallHeight / 2, zStart + length / 2, wallThickness, wallHeight, length, wallMat, true);
-        }
-      }
-
-      // Стена по оси X: опциональный дверной проём.
-      function wallAlongX(xStart, xEnd, z, door = null) {
-        if (door && door.center > xStart && door.center < xEnd) {
-          const leftLength = door.center - door.width / 2 - xStart;
-          const rightLength = xEnd - (door.center + door.width / 2);
-
-          if (leftLength > 0) {
-            addBox(
-              xStart + leftLength / 2,
-              wallHeight / 2,
-              z,
-              leftLength,
-              wallHeight,
-              wallThickness,
-              wallMat,
-              true
-            );
-          }
-
-          if (rightLength > 0) {
-            addBox(
-              door.center + door.width / 2 + rightLength / 2,
-              wallHeight / 2,
-              z,
-              rightLength,
-              wallHeight,
-              wallThickness,
-              wallMat,
-              true
-            );
-          }
-
-          const headerHeight = wallHeight - door.height;
-          if (headerHeight > 0) {
-            addBox(
-              door.center,
-              door.height + headerHeight / 2,
-              z,
-              door.width,
-              headerHeight,
-              wallThickness,
-              wallMat,
-              true
-            );
-          }
-        } else {
-          const length = xEnd - xStart;
-          addBox(xStart + length / 2, wallHeight / 2, z, length, wallHeight, wallThickness, wallMat, true);
-        }
-      }
-
-      // Оболочка главного здания: общий холл занимает центральный проход.
-      addFloor(0, 0, buildingW, buildingH);
-      addCeiling(0, 0, buildingW, buildingH);
-
-      const outerX = buildingW / 2;
-      const outerZ = buildingH / 2;
-
-      wallAlongZ(-outerX, -outerZ, outerZ);
-      wallAlongZ(outerX, -outerZ, outerZ);
-
-      // Южный входной блок с центральной дверью.
-      const entranceX1 = -22;
-      const entranceX2 = 22;
-      const entranceZ1 = -70;
-      const entranceZ2 = -45;
-      const entranceDoor = { center: 0, width: 4, height: 3.2 };
-
-      addFloor(0, -57.5, 44, 25);
-      addCeiling(0, -57.5, 44, 25);
-      wallAlongZ(entranceX1, entranceZ1, entranceZ2);
-      wallAlongZ(entranceX2, entranceZ1, entranceZ2);
-      wallAlongX(entranceX1, entranceX2, entranceZ1);
-      wallAlongX(entranceX1, entranceX2, entranceZ2, entranceDoor);
-
-      // Центральная ось и поперечные коридоры.
-      // Главный коридор идёт с юга на север.
-      const mainHallW = 12;
-      const mainHallX1 = -mainHallW / 2;
-      const mainHallX2 = mainHallW / 2;
-      wallAlongZ(mainHallX1, -45, 45);
-      wallAlongZ(mainHallX2, -45, 45);
-
-      // Поперечные коридоры соединяют жилые блоки и верхнюю зону.
-      const crossHallDepth = 8;
-      const crossHallYs = [-28, 0, 25, 45];
-
-      for (const z of crossHallYs) {
-        addFloor(0, z, buildingW, crossHallDepth, corridorMat);
-        addCeiling(0, z, buildingW, crossHallDepth);
-      }
-
-      // Жилые блоки A, B и C: пустые помещения, без мебели и камерных деталей.
-      const blocks = [
-        { name: 'Жилой блок A', x1: -58, x2: -14, z1: 5, z2: 40 },
-        { name: 'Жилой блок B', x1: -58, x2: -14, z1: -40, z2: -5 },
-        { name: 'Жилой блок C', x1: 14, x2: 58, z1: -40, z2: -5 }
-      ];
-
-      for (const block of blocks) {
-        const width = block.x2 - block.x1;
-        const depth = block.z2 - block.z1;
-        const cx = (block.x1 + block.x2) / 2;
-        const cz = (block.z1 + block.z2) / 2;
-
-        addFloor(cx, cz, width, depth);
-        addCeiling(cx, cz, width, depth);
-
-        // Периметр блока с открытым входом к ближайшему поперечному коридору.
-        wallAlongZ(block.x1, block.z1, block.z2);
-        wallAlongZ(block.x2, block.z1, block.z2);
-
-        const entranceZ = block.z1 < 0 ? -5 : 5;
-        wallAlongX(block.x1, block.x2, block.z1, {
-          center: entranceZ,
-          width: 4,
-          height: 3.2
-        });
-        wallAlongX(block.x1, block.x2, block.z2);
-      }
-
-      // Охрана у центральной оси: закрытая комната и два боковых поста.
-      const security = {
-        x1: 8,
-        x2: 38,
-        z1: 2,
-        z2: 27,
-        doorZ: 5,
-        doorWidth: 4
-      };
-      const securityCX = (security.x1 + security.x2) / 2;
-      const securityCZ = (security.z1 + security.z2) / 2;
-      const securityWidth = security.x2 - security.x1;
-      const securityDepth = security.z2 - security.z1;
-
-      addFloor(securityCX, securityCZ, securityWidth, securityDepth);
-      addCeiling(securityCX, securityCZ, securityWidth, securityDepth);
-      wallAlongZ(security.x2, security.z1, security.z2);
-      wallAlongX(security.x1, security.x2, security.z2);
-
-      wallAlongX(security.x1, security.x2, security.z1, {
-        center: security.doorZ,
-        width: security.doorWidth,
-        height: 3.1
-      });
-
-      // Стены по сторонам комнаты охраны; открытые соединения с поперечными коридорами.
-      wallAlongZ(security.x1, security.z1, security.doorZ - security.doorWidth / 2);
-      wallAlongZ(security.x1, security.doorZ + security.doorWidth / 2, security.z2);
-
-      // Посты охраны — простые пустые блоки справа от комнаты.
-      function createGuardPost(x1, x2, z1, z2) {
-        const w = x2 - x1;
-        const d = z2 - z1;
-        const cx = (x1 + x2) / 2;
-        const cz = (z1 + z2) / 2;
-
-        addFloor(cx, cz, w, d);
-        addCeiling(cx, cz, w, d);
-        wallAlongZ(x2, z1, z2);
-        wallAlongX(x1, x2, z1);
-        wallAlongX(x1, x2, z2);
-      }
-
-      createGuardPost(38, 58, 2, 13);
-      createGuardPost(38, 58, 15, 27);
-
-      // Верхний служебный пояс: столовая, кухня, медпункт, душевые,
-      // склад, мастерская, персонал и технический проход — пустые объёмы.
-      const serviceZ1 = 47;
-      const serviceZ2 = 70;
-      const serviceDepth = serviceZ2 - serviceZ1;
-      const serviceCenterZ = (serviceZ1 + serviceZ2) / 2;
-
-      const serviceRooms = [
-        { x1: -58, x2: -32, z1: serviceZ1, z2: serviceZ2 },
-        { x1: -30, x2: -4, z1: serviceZ1, z2: serviceZ2 },
-        { x1: 4, x2: 30, z1: serviceZ1, z2: serviceZ2 },
-        { x1: 32, x2: 58, z1: serviceZ1, z2: serviceZ2 }
-      ];
-
-      for (const room of serviceRooms) {
-        const w = room.x2 - room.x1;
-        const d = room.z2 - room.z1;
-        const cx = (room.x1 + room.x2) / 2;
-        const cz = (room.z1 + room.z2) / 2;
-
-        addFloor(cx, cz, w, d);
-        addCeiling(cx, cz, w, d);
-        wallAlongZ(room.x1, room.z1, room.z2);
-        wallAlongZ(room.x2, room.z1, room.z2);
-        wallAlongX(room.x1, room.x2, room.z2);
-      }
-
-      // Прогулочный двор наверху плана, обнесённый стенами.
-      const yard = { x1: -44, x2: 44, z1: 78, z2: 108 };
-      const yardCX = (yard.x1 + yard.x2) / 2;
-      const yardCZ = (yard.z1 + yard.z2) / 2;
-
-      addFloor(yardCX, yardCZ, yard.x2 - yard.x1, yard.z2 - yard.z1, yardMat);
-      wallAlongZ(yard.x1, yard.z1, yard.z2);
-      wallAlongZ(yard.x2, yard.z1, yard.z2);
-      wallAlongX(yard.x1, yard.x2, yard.z2);
-
-      // Небольшой проход из служебной зоны во двор.
-      wallAlongX(yard.x1, yard.x2, yard.z1, {
-        center: 0,
-        width: 5,
-        height: 3.2
-      });
-
-      // Верхний переход от центральной оси к служебной зоне и двору.
-      addFloor(0, 59, 12, 24, corridorMat);
-      addCeiling(0, 59, 12, 24);
-      wallAlongZ(-6, 47, 70);
-      wallAlongZ(6, 47, 70);
-
-      // Стены и коллизии комнаты охраны, постов, служебных комнат и двора
-      // добавлены функциями wallAlongX/wallAlongZ при создании.
-
-      // Свет в коридорах и дворе.
-      const corridorLights = [];
-      for (const z of [-35, -15, 10, 35, 55, 68]) {
-        const fixture = new THREE.Mesh(
-          new THREE.BoxGeometry(1.8, 0.16, 0.55),
-          metal
-        );
-        fixture.position.set(0, 3.84, z);
-        scene.add(fixture);
-
-        const diffuser = new THREE.Mesh(
-          new THREE.BoxGeometry(1.45, 0.06, 0.32),
-          lampMaterial
-        );
-        diffuser.position.set(0, 3.72, z);
-        scene.add(diffuser);
-
-        const light = new THREE.PointLight(0xffd99a, 0.9, 18, 1.5);
-        light.position.set(0, 3.45, z);
-        scene.add(light);
-        corridorLights.push(light);
-      }
-
-      // Простой указатель ориентации в начале.
-      const startMarker = new THREE.Mesh(
-        new THREE.BoxGeometry(2.2, 0.08, 0.5),
-        new THREE.MeshStandardMaterial({ color: 0x9aa49c, roughness: 0.8 })
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(240, 180),
+        groundMaterial
       );
-      startMarker.position.set(0, 0.02, -62);
-      scene.add(startMarker);
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.set(0, 0, 0);
+      scene.add(ground);
 
       const keys = {};
+
       window.addEventListener('keydown', event => {
         keys[event.code] = true;
       });
+
       window.addEventListener('keyup', event => {
         keys[event.code] = false;
       });
@@ -470,11 +146,10 @@
 
       function animate() {
         requestAnimationFrame(animate);
+
         const delta = Math.min(clock.getDelta(), 0.05);
 
         if (controls.isLocked) {
-          const oldX = camera.position.x;
-          const oldZ = camera.position.z;
           const speed = (keys.ShiftLeft || keys.ShiftRight ? 7 : 4) * delta;
 
           if (keys.KeyW || keys.ArrowUp) controls.moveForward(speed);
@@ -482,15 +157,8 @@
           if (keys.KeyA || keys.ArrowLeft) controls.moveRight(-speed);
           if (keys.KeyD || keys.ArrowRight) controls.moveRight(speed);
 
-          const targetX = THREE.MathUtils.clamp(camera.position.x, -65, 65);
-          const targetZ = THREE.MathUtils.clamp(camera.position.z, -75, 112);
-
-          if (isBlocked(targetX, oldZ)) camera.position.x = oldX;
-          else camera.position.x = targetX;
-
-          if (isBlocked(camera.position.x, targetZ)) camera.position.z = oldZ;
-          else camera.position.z = targetZ;
-
+          camera.position.x = THREE.MathUtils.clamp(camera.position.x, -118, 118);
+          camera.position.z = THREE.MathUtils.clamp(camera.position.z, -88, 88);
           camera.position.y = 1.65;
         }
 
