@@ -952,11 +952,11 @@
           }
 
           if (isNearGuardDoor()) {
-            guardDoorOpen = !guardDoorOpen;
-            guardDoorTargetShiftZ = guardDoorOpen ? guardDoorOpenShiftZ : 0;
-            rebuildCollisions();
-            return;
-          }
+  guardDoorOpen = !guardDoorOpen;
+  guardDoorTargetZ = guardDoorOpen ? guardDoorOpenZ : guardDoorClosedZ;
+  rebuildCollisions();
+  return;
+}
 
           let nearestDoor = null;
           let nearestDistance = 2.5;
