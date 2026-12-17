@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Тюрьма — каркас планировки</title>
+  <title>Тюрьма — прямой каркас</title>
   <style>
     html, body {
       margin: 0;
@@ -73,14 +73,13 @@
 </head>
 <body>
   <div id="panel">
-    <h2>Тюрьма — каркас планировки</h2>
-    <p>Пустые коридоры и зоны · 240 × 180 м</p>
+    <h2>Тюрьма — каркас</h2>
+    <p>Один ровный пол и прямые коридоры</p>
     <button id="start">Войти</button>
   </div>
   <div id="help">WASD — ходить · мышь — смотреть · Shift — быстрее · Esc — освободить курсор</div>
   <div id="crosshair">+</div>
   <div id="error"></div>
-
   <script type="module">
     import * as THREE from 'three';
     import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
@@ -115,11 +114,11 @@
       sunlight.position.set(-80, 120, 45);
       scene.add(sunlight);
 
-      const floorMaterial = new THREE.MeshStandardMaterial({
+      const groundMaterial = new THREE.MeshStandardMaterial({
         color: 0x414542,
         roughness: 1
       });
-      const hallwayFloorMaterial = new THREE.MeshStandardMaterial({
+      const hallwayMaterial = new THREE.MeshStandardMaterial({
         color: 0x4b504c,
         roughness: 1
       });
@@ -127,43 +126,36 @@
         color: 0x747873,
         roughness: 0.94
       });
-      const ceilingMaterial = new THREE.MeshStandardMaterial({
-        color: 0x898e87,
-        emissive: 0x171a17,
-        roughness: 1,
-        side: THREE.DoubleSide
-      });
 
       const wallHeight = 4;
       const wallThickness = 0.6;
-      const groundWidth = 240;
-      const groundDepth = 180;
       const solidWalls = [];
 
-      function addFloor(x, z, width, depth, material = floorMaterial) {
+      // Единый пол, чтобы не было перекрывающихся больших плит.
+      const ground = new THREE.Mesh(
+        new THREE.PlaneGeometry(240, 180),
+        groundMaterial
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.set(0, 0, 0);
+      scene.add(ground);
+
+      function addFloorStrip(x, z, width, depth) {
         const mesh = new THREE.Mesh(
-          new THREE.BoxGeometry(width, 0.3, depth),
-          material
+          new THREE.PlaneGeometry(width, depth),
+          hallwayMaterial
         );
-        mesh.position.set(x, -0.15, z);
+        mesh.rotation.x = -Math.PI / 2;
+        mesh.position.set(x, 0.012, z);
         scene.add(mesh);
       }
 
-      function addCeiling(x, z, width, depth) {
+      function addWall(x, z, width, depth) {
         const mesh = new THREE.Mesh(
-          new THREE.BoxGeometry(width, 0.3, depth),
-          ceilingMaterial
-        );
-        mesh.position.set(x, wallHeight, z);
-        scene.add(mesh);
-      }
-
-      function addWall(x, z, width, depth, height = wallHeight) {
-        const mesh = new THREE.Mesh(
-          new THREE.BoxGeometry(width, height, depth),
+          new THREE.BoxGeometry(width, wallHeight, depth),
           wallMaterial
         );
-        mesh.position.set(x, height / 2, z);
+        mesh.position.set(x, wallHeight / 2, z);
         scene.add(mesh);
 
         solidWalls.push({
@@ -172,102 +164,63 @@
           minZ: z - depth / 2,
           maxZ: z + depth / 2
         });
-
-        return mesh;
       }
 
-      // Внешний пол здания.
-      addFloor(0, 0, groundWidth, groundDepth);
-
-      // Внешний периметр с входным проёмом на юге.
-      const outerX = groundWidth / 2;
-      const outerZ = groundDepth / 2;
-      const entranceWidth = 8;
-      const entranceSideWidth = (groundWidth - entranceWidth) / 2;
-
-      addWall(-outerX, 0, wallThickness, groundDepth);
-      addWall(outerX, 0, wallThickness, groundDepth);
-      addWall(-entranceWidth / 2 - entranceSideWidth / 2, -outerZ, entranceSideWidth, wallThickness);
-      addWall(entranceWidth / 2 + entranceSideWidth / 2, -outerZ, entranceSideWidth, wallThickness);
-
-      // Продольный главный коридор по центру.
-      const mainHallWidth = 12;
-      const mainHallHalfWidth = mainHallWidth / 2;
-      addFloor(0, 0, mainHallWidth, groundDepth, hallwayFloorMaterial);
-      addCeiling(0, 0, mainHallWidth, groundDepth);
-      addWall(-mainHallHalfWidth, 0, wallThickness, groundDepth);
-      addWall(mainHallHalfWidth, 0, wallThickness, groundDepth);
-
-      // Поперечные коридоры: южный, центральный и северный.
-      const crossHallWidth = 8;
-      const crossHallDepth = 8;
-      const crossHallZ = [-28, 0, 28];
-
-      for (const z of crossHallZ) {
-        addFloor(0, z, groundWidth - 2 * wallThickness, crossHallDepth, hallwayFloorMaterial);
-        addCeiling(0, z, groundWidth - 2 * wallThickness, crossHallDepth);
-      }
-
-      // Входной блок у южного торца, пустой, без комнатных объектов.
-      const entranceBlock = {
-        x: 0,
-        z: -64,
-        width: 48,
-        depth: 24
-      };
-      addFloor(entranceBlock.x, entranceBlock.z, entranceBlock.width, entranceBlock.depth);
-      addCeiling(entranceBlock.x, entranceBlock.z, entranceBlock.width, entranceBlock.depth);
-
-      const entranceX1 = entranceBlock.x - entranceBlock.width / 2;
-      const entranceX2 = entranceBlock.x + entranceBlock.width / 2;
-      const entranceZ1 = entranceBlock.z - entranceBlock.depth / 2;
-      const entranceZ2 = entranceBlock.z + entranceBlock.depth / 2;
-      const entryOpening = 4;
-
-      addWall(entranceX1, entranceBlock.z, wallThickness, entranceBlock.depth);
-      addWall(entranceX2, entranceBlock.z, wallThickness, entranceBlock.depth);
-      addWall(entranceBlock.x, entranceZ1, entryOpening, wallThickness);
-      addWall(
-        entranceBlock.x - (entranceBlock.width + entryOpening) / 4,
-        entranceZ2,
-        (entranceBlock.width - entryOpening) / 2,
-        wallThickness
-      );
-      addWall(
-        entranceBlock.x + (entranceBlock.width + entryOpening) / 4,
-        entranceZ2,
-        (entranceBlock.width - entryOpening) / 2,
-        wallThickness
-      );
-
-      // Поперечные коридоры открываются к главному коридору и будущим жилым зонам.
-      const wingStarts = [-groundWidth / 2 + wallThickness, mainHallHalfWidth + wallThickness];
-      const wingEnds = [-mainHallHalfWidth - wallThickness, groundWidth / 2 - wallThickness];
-
-      for (let i = 0; i < 2; i++) {
-        const x1 = wingStarts[i];
-        const x2 = wingEnds[i];
-        const width = Math.abs(x2 - x1);
-        const centerX = (x1 + x2) / 2;
-
-        for (const z of crossHallZ) {
-          addFloor(centerX, z, width, crossHallDepth, hallwayFloorMaterial);
+      function addHorizontalWall(x1, x2, z, openingCenter = null, openingWidth = 0) {
+        if (openingCenter === null || openingWidth <= 0) {
+          addWall((x1 + x2) / 2, z, x2 - x1, wallThickness);
+          return;
         }
+
+        const leftEnd = openingCenter - openingWidth / 2;
+        const rightStart = openingCenter + openingWidth / 2;
+
+        if (leftEnd > x1) addWall((x1 + leftEnd) / 2, z, leftEnd - x1, wallThickness);
+        if (rightStart < x2) addWall((rightStart + x2) / 2, z, x2 - rightStart, wallThickness);
       }
 
-      // Две пустые служебные полосы по сторонам прогулочного двора.
-      const serviceBandZ = 58;
-      const serviceBandDepth = 22;
-      const serviceX1 = -groundWidth / 2 + wallThickness;
-      const serviceX2 = groundWidth / 2 - wallThickness;
+      function addVerticalWall(z1, z2, x, openingCenter = null, openingWidth = 0) {
+        if (openingCenter === null || openingWidth <= 0) {
+          addWall(x, (z1 + z2) / 2, wallThickness, z2 - z1);
+          return;
+        }
 
-      addFloor(0, serviceBandZ, serviceX2 - serviceX1, serviceBandDepth, hallwayFloorMaterial);
-      addCeiling(0, serviceBandZ, serviceX2 - serviceX1, serviceBandDepth);
+        const lowerEnd = openingCenter - openingWidth / 2;
+        const upperStart = openingCenter + openingWidth / 2;
 
-      // Прогулочный двор — пока только открытая плоская площадка.
-      const yard = { x: 0, z: 116, width: 88, depth: 24 };
-      addFloor(yard.x, yard.z, yard.width, yard.depth, floorMaterial);
+        if (lowerEnd > z1) addWall(x, (z1 + lowerEnd) / 2, wallThickness, lowerEnd - z1);
+        if (upperStart < z2) addWall(x, (upperStart + z2) / 2, wallThickness, z2 - upperStart);
+      }
 
+      // Контур здания: 120 × 90 м, входной проём снизу.
+      const outerX = 120;
+      const outerZ = 90;
+      const halfX = outerX / 2;
+      const halfZ = outerZ / 2;
+
+      addVerticalWall(-halfZ, halfZ, -halfX);
+      addVerticalWall(-halfZ, halfZ, halfX);
+      addHorizontalWall(-halfX, halfX, halfZ);
+      addHorizontalWall(-halfX, halfX, -halfZ, 0, 8);
+
+      // Центральный продольный коридор, прямая ось север—юг.
+      const mainHallWidth = 12;
+      const mainHalf = mainHallWidth / 2;
+      addFloorStrip(0, 0, mainHallWidth, outerZ);
+      addVerticalWall(-halfZ, halfZ, -mainHalf);
+      addVerticalWall(-halfZ, halfZ, mainHalf);
+
+      // Три прямых поперечных коридора: южный, центральный, северный.
+      const crossDepth = 8;
+      const crossZ = [-28, 0, 28];
+      for (const z of crossZ) {
+        addFloorStrip(0, z, outerX - 2 * wallThickness, crossDepth);
+      }
+
+      // Короткий прямой проход от оси к верхней служебной зоне.
+      addFloorStrip(0, 58, mainHallWidth, 24);
+
+      // Ограничиваем движение границами пола.
       const keys = {};
       window.addEventListener('keydown', event => {
         keys[event.code] = true;
@@ -275,8 +228,6 @@
       window.addEventListener('keyup', event => {
         keys[event.code] = false;
       });
-
-      const clock = new THREE.Clock();
 
       function isBlocked(x, z) {
         const radius = 0.35;
@@ -290,9 +241,10 @@
         });
       }
 
+      const clock = new THREE.Clock();
+
       function animate() {
         requestAnimationFrame(animate);
-
         const delta = Math.min(clock.getDelta(), 0.05);
 
         if (controls.isLocked) {
@@ -305,8 +257,8 @@
           if (keys.KeyA || keys.ArrowLeft) controls.moveRight(-speed);
           if (keys.KeyD || keys.ArrowRight) controls.moveRight(speed);
 
-          const targetX = THREE.MathUtils.clamp(camera.position.x, -118, 118);
-          const targetZ = THREE.MathUtils.clamp(camera.position.z, -88, 125);
+          const targetX = THREE.MathUtils.clamp(camera.position.x, -119, 119);
+          const targetZ = THREE.MathUtils.clamp(camera.position.z, -89, 89);
 
           if (isBlocked(targetX, oldZ)) camera.position.x = oldX;
           else camera.position.x = targetX;
